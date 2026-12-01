@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>스마트 PDF·이미지 병합기</title>
+  <title>스마트 PDF·이미지 병합·미리보기</title>
   <script>
     // ============================================================
     // 개발자도구(F12)를 못 여는 환경에서도 문제를 확인할 수 있도록,
@@ -176,6 +176,10 @@
     .security-banner:hover { border-color: #86efac; box-shadow: 0 6px 16px rgba(22,163,74,0.12); transform: translateY(-1px); }
     .security-banner-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
     .security-banner-header strong { margin-bottom: 0; }
+    .header-actions { display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .blank-opt { display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; font-weight: 700; color: #166534; cursor: pointer; white-space: nowrap; background: rgba(255,255,255,0.7); border: 1px solid #bbf7d0; border-radius: 20px; padding: 3px 10px; }
+    .blank-opt input { display: inline-block; width: 15px; height: 15px; margin: 0; cursor: pointer; accent-color: #16a34a; }
+
     .security-banner strong { font-size: 16px; display: block; margin-bottom: 6px; color: #15803d; letter-spacing: -0.2px; }
 
     .security-features { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -753,6 +757,10 @@
     .main-btn-row .btn-secondary { flex: 2 1 140px; width: auto; }
     .main-btn-row .btn-compress { flex: 2 1 140px; width: auto; }
     .main-btn-row .btn-split { flex: 2 1 140px; width: auto; }
+    .main-btn-row .btn-orient { flex: 3 1 170px; width: auto; }
+    .btn-orient { background-color: #eef2ff; color: #4338ca; border: 1.5px solid #6366f1; padding: 11px; font-size: 14.5px; border-radius: 10px; cursor: pointer; font-weight: bold; white-space: nowrap; }
+    .btn-orient:hover:not(:disabled) { background-color: #e0e7ff; }
+    .btn-orient:disabled { background-color: #f8fafc; color: #94a3b8; border-color: #cbd5e1; cursor: not-allowed; }
     .btn-secondary { background-color: white; color: #2563eb; border: 1.5px solid #2563eb; padding: 11px; font-size: 14px; border-radius: 10px; cursor: pointer; font-weight: bold; white-space: nowrap; }
     .btn-secondary:hover { background-color: #eff6ff; }
     .btn-secondary:disabled { background-color: #f8fafc; color: #94a3b8; border-color: #cbd5e1; cursor: not-allowed; }
@@ -893,7 +901,7 @@
       .file-select-box { padding: 16px; }
       .file-select-box strong { font-size: 14px; }
       .main-btn-row { flex-direction: column; }
-      .main-btn-row .btn-main, .main-btn-row .btn-secondary, .main-btn-row .btn-compress, .main-btn-row .btn-split { flex: 1 1 auto; }
+      .main-btn-row .btn-main, .main-btn-row .btn-secondary, .main-btn-row .btn-compress, .main-btn-row .btn-split, .main-btn-row .btn-orient { flex: 1 1 auto; }
       .file-info { max-width: 55vw; }
       .opt-field { min-width: 90px; }
       .btn-main, .btn-secondary { font-size: 14px; padding: 12px; }
@@ -943,7 +951,8 @@
          작아지고 안 보이기 쉬우므로, 병합버튼은 항상 자기 혼자 한 줄 전체를
          차지하게 하고 나머지 3개(최대압축/이미지 고화질·저화질)는 그 아래
          한 줄로 배치한다. */
-      .main-btn-row .btn-main { flex-basis: 100%; }
+      .main-btn-row .btn-main { flex: 1 1 58%; }
+      .main-btn-row .btn-orient { flex: 1 1 36%; padding: 9px; font-size: 13.5px; }
     }
 
     /* 매우 낮은 화면(작은 창/저해상도 노트북)에서는 한 번 더 압축 */
@@ -961,7 +970,8 @@
        버튼은 그 아래 한 줄에 나란히 배치한다(모바일 전용 세로 1열 배치는
        480px 이하에서 별도로 이미 적용됨). */
     @media (min-width: 481px) and (max-width: 1000px) {
-      .main-btn-row .btn-main { flex-basis: 100%; }
+      .main-btn-row .btn-main { flex: 1 1 58%; }
+      .main-btn-row .btn-orient { flex: 1 1 36%; }
     }
 
     /* 파일이 들어와 미리보기 중일 때(.has-active-preview)만 목록창/미리보기창을
@@ -1006,6 +1016,8 @@
 .excel-preview-table{font-size:14px !important}
 .compress-note{font-size:14px !important}
 .btn-reset{font-size:14px !important}
+.blank-opt{font-size:14px !important}
+.btn-orient{font-size:15px !important}
 .promo-tools-title{font-size:16px !important}
 /* 다운로드 경고창 대처 안내 */
     .promo-dl-guide{font-size:15px !important}
@@ -1023,7 +1035,7 @@
       <div class="top-section">
         <div class="top-col-title">
           <div class="title-icon">📄</div>
-          <h2 class="title-main">스마트 PDF·이미지<br>병합기</h2>
+          <h2 class="title-main">스마트 PDF·이미지<br>병합·미리보기</h2>
           <span class="title-security-badge">🔒 100% 메모리 보안 처리</span>
           <a class="title-hwp-link" href="https://github.com/nunco-git/pdf-frontend/releases/download/hwptopdf/PDF.V1.0.exe" download>📝 한글toPDF 일괄 변환기 다운받기</a>
         </div>
@@ -1032,7 +1044,10 @@
           <div class="security-banner">
             <div class="security-banner-header">
               <strong>🔒 개인정보 유출 걱정 없음</strong>
-              <button class="btn-reset" id="reset-btn" onclick="resetAll()" disabled>🗑️ 초기화</button>
+              <span class="header-actions">
+                <label class="blank-opt" title="양면 스캔 등으로 끼어든 빈 페이지를 찾아 빼고 병합합니다(병합·최대압축·방향수정 병합에 적용)"><input type="checkbox" id="skipBlankChk" checked> 빈 페이지 제외</label>
+                <button class="btn-reset" id="reset-btn" onclick="resetAll()" disabled>🗑️ 초기화</button>
+              </span>
             </div>
             <ul class="security-features">
               <li><span class="feat-icon">🌐</span><span><strong>외부 서버 전송 ZERO</strong> <span class="feat-desc">: 오프라인으로 브라우저 안에서만 처리</span></span></li>
@@ -1118,12 +1133,14 @@
       <div class="action-btn-group">
         <div class="main-btn-row">
           <button class="btn-main" id="merge-btn" onclick="mergeFiles()" disabled>PDF 변환 및 병합하여 다운로드</button>
+          <button class="btn-orient" id="orient-btn" onclick="mergeFilesAutoOrient()" disabled title="뒤집히거나 옆으로 누운 쪽을 자동으로 바로잡아서 병합합니다">🧭 방향 수정하여 병합</button>
           <button class="btn-compress" id="compress-btn" onclick="mergeFilesCompressed()" disabled>🗜️ 최대 압축 병합</button>
           <button class="btn-split" id="split-btn" onclick="splitPdfByPage()" disabled>✂️ 1쪽씩 나누기</button>
           <button class="btn-secondary" id="img-high-btn" onclick="exportAsImages('high')" disabled>🖼️ 이미지 변환 (고화질)</button>
           <button class="btn-secondary" id="img-low-btn" onclick="exportAsImages('low')" disabled>🖼️ 이미지 변환 (저화질)</button>
         </div>
         <div class="compress-note">최대 압축 병합: 모든 페이지를 저해상도 이미지로 다시 찍어 압축합니다 — 글자를 선택·검색할 수 없게 됩니다.</div>
+        <div class="compress-note" style="color:#4338ca;">방향 수정하여 병합: 글자 방향(일반 PDF) 또는 문자 인식(스캔본·이미지)으로 뒤집히거나 옆으로 누운 쪽을 찾아 바로잡아 병합합니다. 직접 회전을 지정한 파일은 그대로 두며, 스캔본 분석은 처음 한 번 인식 데이터를 내려받느라 시간이 걸릴 수 있습니다(파일 내용은 외부로 전송되지 않음).</div>
         <div class="compress-note" style="color:#7c3aed;">HWPX·엑셀·워드(근사변환 표시 파일): 화면 모양을 이미지로 바꿔 병합하므로 글자 선택·검색이 안 되고 원본과 줄바꿈·쪽 수가 다를 수 있습니다. 정확한 문서는 PDF로 저장해서 올려주세요.</div>
       </div>
       <div id="status"></div>
@@ -1429,6 +1446,7 @@ function renderFileList() {
   const imgLowBtn = document.getElementById('img-low-btn');
   const compressBtn = document.getElementById('compress-btn');
   const splitBtn = document.getElementById('split-btn');
+  const orientBtn = document.getElementById('orient-btn');
   container.innerHTML = '';
 
   if (fileList.length === 0) {
@@ -1441,6 +1459,7 @@ function renderFileList() {
     if (imgLowBtn) imgLowBtn.disabled = true;
     if (compressBtn) compressBtn.disabled = true;
     if (splitBtn) splitBtn.disabled = true;
+    if (orientBtn) orientBtn.disabled = true;
     showPreview(null);
     return;
   }
@@ -1450,6 +1469,7 @@ function renderFileList() {
   if (imgLowBtn) imgLowBtn.disabled = false;
   if (compressBtn) compressBtn.disabled = false;
   if (splitBtn) splitBtn.disabled = false;
+  if (orientBtn) orientBtn.disabled = false;
 
   fileList.forEach((itemData, index) => {
     const file = itemData.file;
@@ -2374,7 +2394,7 @@ async function exportAsImages(quality) {
   const ext = isHigh ? 'png' : 'jpg';
   const jpegQuality = 0.6;
 
-  const buttons = [document.getElementById('merge-btn'), document.getElementById('img-high-btn'), document.getElementById('img-low-btn'), document.getElementById('compress-btn'), document.getElementById('split-btn')];
+  const buttons = [document.getElementById('merge-btn'), document.getElementById('img-high-btn'), document.getElementById('img-low-btn'), document.getElementById('compress-btn'), document.getElementById('split-btn'), document.getElementById('orient-btn')];
   buttons.forEach(b => { if (b) b.disabled = true; });
   statusDiv.style.color = '#2563eb';
 
@@ -2503,7 +2523,7 @@ async function mergeFilesCompressed() {
   const jpegQuality = 0.35;
   const maxImageDim = 1200;
 
-  const buttons = [document.getElementById('merge-btn'), document.getElementById('img-high-btn'), document.getElementById('img-low-btn'), document.getElementById('compress-btn'), document.getElementById('split-btn')];
+  const buttons = [document.getElementById('merge-btn'), document.getElementById('img-high-btn'), document.getElementById('img-low-btn'), document.getElementById('compress-btn'), document.getElementById('split-btn'), document.getElementById('orient-btn')];
   buttons.forEach(b => { if (b) b.disabled = true; });
   statusDiv.style.color = '#2563eb';
 
@@ -2635,7 +2655,7 @@ async function splitPdfByPage() {
   const statusDiv = document.getElementById('status');
   if (fileList.length === 0) { alert('파일을 1개 이상 선택해 주세요.'); return; }
 
-  const buttons = [document.getElementById('merge-btn'), document.getElementById('img-high-btn'), document.getElementById('img-low-btn'), document.getElementById('compress-btn'), document.getElementById('split-btn')];
+  const buttons = [document.getElementById('merge-btn'), document.getElementById('img-high-btn'), document.getElementById('img-low-btn'), document.getElementById('compress-btn'), document.getElementById('split-btn'), document.getElementById('orient-btn')];
   buttons.forEach(b => { if (b) b.disabled = true; });
   statusDiv.style.color = '#2563eb';
 
@@ -3430,7 +3450,7 @@ async function splitPdfByPage() {
       const hasDoc = fileList.some((it) => DOCPAGE_KINDS.includes(it.kind || window.getFileKind(it.file)));
       if (!hasDoc) return original.apply(this, arguments);
       const statusDiv = document.getElementById('status');
-      const buttons = ['merge-btn', 'img-high-btn', 'img-low-btn', 'compress-btn', 'split-btn'].map((id) => document.getElementById(id));
+      const buttons = ['merge-btn', 'img-high-btn', 'img-low-btn', 'compress-btn', 'split-btn', 'orient-btn'].map((id) => document.getElementById(id));
       buttons.forEach((b) => { if (b) b.disabled = true; });
       const realList = fileList;
       let converted;
@@ -4280,6 +4300,441 @@ async function splitPdfByPage() {
   setInterval(load, 60000);
 })();
 </script>
+<!-- ============================================================
+     방향 수정하여 병합
+     - 일반 PDF: 쪽 안의 글자가 놓인 방향(텍스트 행렬)을 읽어 뒤집힘/누움을 판별한다.
+     - 글자가 없는 스캔본 PDF·이미지: Tesseract OSD(문자 방향 인식)로 판별한다.
+       (처음 사용할 때만 인식 라이브러리/방향 데이터를 CDN에서 내려받는다. 파일 내용은 외부로 전송되지 않음)
+     - 판별된 각도를 쪽(또는 연속된 쪽 묶음)별 "회전"으로 지정한 임시 목록을 만들어,
+       기존 mergeFiles()를 그대로 실행한다. 사용자가 직접 회전을 지정한 파일은 건드리지 않는다.
+     ============================================================ -->
+<script>
+(function () {
+  const TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+  const TESS_SRI = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
+  const OCR_MIN_CONFIDENCE = 2.5;   // OSD 방향 신뢰도 최소값 (낮으면 판별 포기 = 그대로 둠)
+  const TEXT_MIN_CHARS = 8;         // 글자 방향으로 판단하기 위한 최소 글자 수
+  const TEXT_MIN_RATIO = 0.6;       // 같은 방향 글자 비율 최소값
+  const OCR_MAX_SIDE = 1800;        // OCR용으로 축소할 긴 변 길이(px)
+
+  let osdWorkerPromise = null;
+
+  function loadTesseractScript() {
+    if (window.Tesseract) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const sc = document.createElement('script');
+      sc.src = TESS_URL;
+      sc.integrity = TESS_SRI;
+      sc.crossOrigin = 'anonymous';
+      sc.onload = () => resolve();
+      sc.onerror = () => reject(new Error('문자 인식 라이브러리를 불러오지 못했습니다.'));
+      document.head.appendChild(sc);
+    });
+  }
+
+  function getOsdWorker() {
+    if (!osdWorkerPromise) {
+      osdWorkerPromise = (async () => {
+        await loadTesseractScript();
+        return await Tesseract.createWorker('osd', 0, { legacyCore: true, legacyLang: true });
+      })();
+      osdWorkerPromise.catch(() => { osdWorkerPromise = null; });
+    }
+    return osdWorkerPromise;
+  }
+
+  function expandRange(text, total) {
+    if (!text || !text.trim()) return Array.from({ length: total }, (_, i) => i + 1);
+    const out = [];
+    text.split(',').forEach((part) => {
+      if (part.includes('-')) {
+        const [a, b] = part.split('-').map((n) => parseInt(n.trim(), 10));
+        for (let p = a; p <= b; p++) if (p >= 1 && p <= total) out.push(p);
+      } else {
+        const p = parseInt(part.trim(), 10);
+        if (p >= 1 && p <= total) out.push(p);
+      }
+    });
+    return out;
+  }
+
+  function numsToRange(nums) {
+    const parts = [];
+    let s = nums[0], prev = nums[0];
+    for (let k = 1; k <= nums.length; k++) {
+      const n = nums[k];
+      if (n === prev + 1) { prev = n; continue; }
+      parts.push(s === prev ? String(s) : s + '-' + prev);
+      s = n; prev = n;
+    }
+    return parts.join(',');
+  }
+
+  // 글자가 있는 PDF 쪽: 글자 진행 방향으로 "시계방향으로 몇 도 돌려야 바로 서는지"를 구한다. 판단 불가면 null.
+  async function detectAngleByText(page) {
+    const vp = page.getViewport({ scale: 1 }); // 쪽 자체의 /Rotate까지 반영된 "화면에 보이는 모양" 기준
+    const tc = await page.getTextContent();
+    const w = { 0: 0, 90: 0, 180: 0, 270: 0 };
+    let total = 0;
+    for (const it of tc.items) {
+      const len = (it.str || '').replace(/\s/g, '').length;
+      if (!len || !it.transform) continue;
+      const m = pdfjsLib.Util.transform(vp.transform, it.transform);
+      if (Math.hypot(m[0], m[1]) < 0.01) continue;
+      const th = Math.atan2(m[1], m[0]) * 180 / Math.PI; // 화면(y 아래쪽) 기준 글자 진행 방향
+      const q = Math.round(th / 90) * 90;
+      if (Math.abs(th - q) > 20) continue;               // 비스듬한 글자는 투표에서 제외
+      const corr = (360 - (((q % 360) + 360) % 360)) % 360;
+      w[corr] += len;
+      total += len;
+    }
+    if (total < TEXT_MIN_CHARS) return null;
+    let best = 0;
+    [90, 180, 270].forEach((a) => { if (w[a] > w[best]) best = a; });
+    return (w[best] / total >= TEXT_MIN_RATIO) ? best : null;
+  }
+
+  // 캔버스를 문자 인식(OSD)으로 판별: 시계방향 보정 각도(0/90/180/270), 판단 불가면 null
+  async function detectAngleByOcr(canvas) {
+    const worker = await getOsdWorker();
+    try {
+      const { data } = await worker.detect(canvas);
+      if (!data || data.orientation_degrees == null) return null;
+      if (!(data.orientation_confidence >= OCR_MIN_CONFIDENCE)) return null;
+      return ((Math.round(data.orientation_degrees / 90) * 90) % 360 + 360) % 360;
+    } catch (e) {
+      console.warn('[방향수정] OSD 실패:', e);
+      return null;
+    }
+  }
+
+  function drawToOcrCanvas(source, w, h) {
+    const scale = Math.min(1, OCR_MAX_SIDE / Math.max(w, h));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * scale));
+    c.height = Math.max(1, Math.round(h * scale));
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(source, 0, 0, c.width, c.height);
+    return c;
+  }
+
+  async function detectPdfPage(page, stats) {
+    let ang = await detectAngleByText(page);
+    if (ang !== null) return ang;
+    if (stats.ocrBroken) { stats.undetermined++; return 0; }
+    try {
+      const vp0 = page.getViewport({ scale: 1 });
+      const scale = Math.min(2, OCR_MAX_SIDE / Math.max(vp0.width, vp0.height));
+      const vp = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(vp.width));
+      canvas.height = Math.max(1, Math.round(vp.height));
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp, background: '#ffffff' }).promise;
+      ang = await detectAngleByOcr(canvas);
+    } catch (e) {
+      if (!window.Tesseract || /불러오지|Tesseract|worker/i.test(String(e && e.message))) stats.ocrBroken = true;
+      console.warn('[방향수정] 스캔 쪽 분석 실패:', e);
+      ang = null;
+    }
+    if (ang === null) { stats.undetermined++; return 0; }
+    stats.ocrUsed++;
+    return ang;
+  }
+
+  async function buildOrientedList(list, setText, stats) {
+    const out = [];
+    const kindOf = (it) => it.kind || window.getFileKind(it.file);
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      const kind = kindOf(item);
+      const name = item.file.name;
+      const label = '(' + (i + 1) + '/' + list.length + ') ' + name;
+
+      if ((kind !== 'pdf' && kind !== 'image') || item.rotation) {
+        if (item.rotation && (kind === 'pdf' || kind === 'image')) stats.manual++;
+        out.push(item);
+        continue;
+      }
+
+      if (kind === 'image') {
+        setText('🧭 방향 분석 중... ' + label);
+        await new Promise((r) => setTimeout(r, 10));
+        let ang = 0;
+        if (!stats.ocrBroken) {
+          try {
+            const img = await loadDrawableImage(item.file);
+            const c = drawToOcrCanvas(img, img.width, img.height);
+            const a = await detectAngleByOcr(c);
+            if (a === null) stats.undetermined++; else { ang = a; stats.ocrUsed++; }
+          } catch (e) {
+            if (!window.Tesseract) stats.ocrBroken = true;
+            console.warn('[방향수정] 이미지 분석 실패:', e);
+            stats.undetermined++;
+          }
+        } else {
+          stats.undetermined++;
+        }
+        if (ang) stats.fixed.push({ name, page: 0, ang });
+        out.push(ang ? Object.assign({}, item, { rotation: ang }) : item);
+        continue;
+      }
+
+      // PDF
+      let pdf;
+      try {
+        pdf = await pdfjsLib.getDocument({ data: (await item.file.arrayBuffer()) }).promise;
+      } catch (e) {
+        console.warn('[방향수정] PDF 열기 실패, 원본 그대로 사용:', name, e);
+        stats.failed.push(name);
+        out.push(item);
+        continue;
+      }
+      const nums = expandRange(item.pageRange, pdf.numPages);
+      if (nums.length === 0) { out.push(item); continue; }
+
+      const groups = [];
+      for (let k = 0; k < nums.length; k++) {
+        setText('🧭 방향 분석 중... ' + label + ' - ' + nums[k] + '쪽 (' + (k + 1) + '/' + nums.length + ')');
+        const page = await pdf.getPage(nums[k]);
+        const ang = await detectPdfPage(page, stats);
+        page.cleanup();
+        if (ang) stats.fixed.push({ name, page: nums[k], ang });
+        const last = groups[groups.length - 1];
+        if (last && last.ang === ang) last.pages.push(nums[k]);
+        else groups.push({ ang, pages: [nums[k]] });
+      }
+      if (groups.length === 1 && groups[0].ang === 0) { out.push(item); continue; }
+      groups.forEach((g) => {
+        out.push(Object.assign({}, item, { pageRange: numsToRange(g.pages), rotation: g.ang }));
+      });
+    }
+    return out;
+  }
+
+  const ANG_LABEL = { 90: '시계방향 90° 돌림', 180: '뒤집힘(180°)', 270: '반시계방향 90° 돌림' };
+
+  async function mergeFilesAutoOrient() {
+    const statusDiv = document.getElementById('status');
+    if (fileList.length === 0) { alert('파일을 1개 이상 선택해 주세요.'); return; }
+    const ids = ['merge-btn', 'img-high-btn', 'img-low-btn', 'compress-btn', 'split-btn', 'orient-btn'];
+    const setButtons = (disabled) => ids.forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = disabled; });
+    const setText = (t) => { statusDiv.innerText = t; statusDiv.style.color = '#2563eb'; };
+
+    const stats = { fixed: [], manual: 0, undetermined: 0, ocrUsed: 0, ocrBroken: false, failed: [] };
+    const realList = fileList;
+    let oriented;
+    setButtons(true);
+    try {
+      oriented = await buildOrientedList(realList, setText, stats);
+    } catch (err) {
+      console.error('방향 분석 오류:', err);
+      statusDiv.innerText = '❌ 방향 분석 중 오류가 발생했습니다: ' + (err && err.message ? err.message : err);
+      statusDiv.style.color = '#ef4444';
+      setButtons(false);
+      return;
+    }
+    setButtons(false);
+
+    fileList = oriented;
+    window.__orientRunning = true;
+    try {
+      await window.mergeFiles();
+    } finally {
+      fileList = realList;
+      window.__orientRunning = false;
+    }
+
+    if (!/^✅/.test(statusDiv.innerText)) return; // 병합 실패 메시지는 그대로 둔다
+
+    let msg;
+    if (stats.fixed.length === 0) {
+      msg = '✅ 병합 완료! 방향을 바로잡을 쪽을 찾지 못해 원본 방향 그대로 병합했습니다.';
+    } else {
+      const shown = stats.fixed.slice(0, 5).map((f) => f.name + (f.page ? ' ' + f.page + '쪽' : '') + ' ' + ANG_LABEL[f.ang]).join(', ');
+      msg = '✅ 병합 완료! 방향을 바로잡은 쪽: ' + stats.fixed.length + '개 (' + shown + (stats.fixed.length > 5 ? ' 외' : '') + ')';
+    }
+    const notes = [];
+    if (stats.manual) notes.push('직접 회전을 지정한 ' + stats.manual + '개 파일은 그대로 둠');
+    if (stats.ocrBroken) notes.push('문자 인식 도구를 불러오지 못해 글자가 있는 PDF만 분석함');
+    else if (stats.undetermined) notes.push('방향을 판단하지 못한 ' + stats.undetermined + '개 쪽/이미지는 그대로 둠');
+    if (stats.failed.length) notes.push('분석하지 못한 파일 ' + stats.failed.length + '개는 그대로 둠');
+    if (window.__blankRemovedCount) notes.unshift('빈 페이지 ' + window.__blankRemovedCount + '쪽 제외');
+    if (notes.length) msg += ' / ' + notes.join(' / ');
+    statusDiv.innerText = msg;
+  }
+  window.mergeFilesAutoOrient = mergeFilesAutoOrient;
+})();
+</script>
+
+<!-- ============================================================
+     빈 페이지 제외 (기본 체크)
+     - 양면 스캔 등으로 끼어든 빈 쪽을 찾아, 병합/최대압축 병합/방향수정 병합 때 제외한다.
+     - 글자가 있는 쪽은 빈 쪽이 아니다. 글자가 없으면 낮은 해상도로 그려서 "잉크(어두운 점)" 비율이
+       매우 낮은 쪽만 빈 쪽으로 본다(가장자리 4%는 스캐너 그림자를 피해 제외).
+     - 쪽 범위를 쪼갠 임시 목록으로 원래 함수를 실행하므로 원본 목록/미리보기는 바뀌지 않는다.
+     ============================================================ -->
+<script>
+(function () {
+  const BLANK_MAX_SIDE = 500;
+  const INK_RATIO_MAX = 0.0002;  // 어두운 점 비율이 이 값 이하이면 빈 쪽
+  const INK_DELTA = 70;          // 배경(중앙값)보다 이만큼 어두우면 잉크로 센다
+  const cache = new WeakMap();   // file -> Map(pageNum -> boolean)
+  window.__blankRemovedCount = 0;
+
+  function canvasIsBlank(c) {
+    const w = c.width, h = c.height;
+    const mx = Math.floor(w * 0.04), my = Math.floor(h * 0.04);
+    const cw = w - 2 * mx, ch = h - 2 * my;
+    if (cw < 4 || ch < 4) return false;
+    const d = c.getContext('2d').getImageData(mx, my, cw, ch).data;
+    const n = cw * ch;
+    const lum = new Uint8Array(n);
+    const hist = new Uint32Array(256);
+    for (let i = 0, j = 0; i < n; i++, j += 4) {
+      const l = (d[j] * 0.299 + d[j + 1] * 0.587 + d[j + 2] * 0.114) | 0;
+      lum[i] = l; hist[l]++;
+    }
+    let acc = 0, med = 255;
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= n / 2) { med = v; break; } }
+    const lim = med - INK_DELTA;
+    let ink = 0;
+    for (let i = 0; i < n; i++) if (lum[i] < lim) ink++;
+    return ink / n <= INK_RATIO_MAX;
+  }
+
+  function whiteCanvas(w, h) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+
+  async function pdfPageIsBlank(pdf, num) {
+    const page = await pdf.getPage(num);
+    try {
+      const tc = await page.getTextContent();
+      if (tc.items.some((it) => (it.str || '').trim() !== '')) return false;
+      const v0 = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: BLANK_MAX_SIDE / Math.max(v0.width, v0.height) });
+      const c = whiteCanvas(vp.width, vp.height);
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp, background: '#ffffff' }).promise;
+      return canvasIsBlank(c);
+    } finally { page.cleanup(); }
+  }
+
+  function expandRange(text, total) {
+    if (!text || !text.trim()) return Array.from({ length: total }, (_, i) => i + 1);
+    const out = [];
+    text.split(',').forEach((part) => {
+      if (part.includes('-')) {
+        const [a, b] = part.split('-').map((n) => parseInt(n.trim(), 10));
+        for (let p = a; p <= b; p++) if (p >= 1 && p <= total) out.push(p);
+      } else {
+        const p = parseInt(part.trim(), 10);
+        if (p >= 1 && p <= total) out.push(p);
+      }
+    });
+    return out;
+  }
+  function numsToRange(nums) {
+    const parts = []; let s = nums[0], prev = nums[0];
+    for (let k = 1; k <= nums.length; k++) {
+      const n = nums[k];
+      if (n === prev + 1) { prev = n; continue; }
+      parts.push(s === prev ? String(s) : s + '-' + prev);
+      s = n; prev = n;
+    }
+    return parts.join(',');
+  }
+
+  async function removeBlankPages(list, setText) {
+    const out = []; let removed = 0;
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      const kind = item.kind || window.getFileKind(item.file);
+      const label = '(' + (i + 1) + '/' + list.length + ') ' + item.file.name;
+      if (kind === 'image') {
+        setText('🧹 빈 페이지 확인 중... ' + label);
+        let blank = false;
+        try {
+          let m = cache.get(item.file); if (!m) { m = new Map(); cache.set(item.file, m); }
+          if (m.has(0)) blank = m.get(0);
+          else {
+            const img = await loadDrawableImage(item.file);
+            const sc = Math.min(1, BLANK_MAX_SIDE / Math.max(img.width, img.height));
+            const c = whiteCanvas(img.width * sc, img.height * sc);
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            blank = canvasIsBlank(c); m.set(0, blank);
+          }
+        } catch (e) { blank = false; }
+        if (blank) removed++; else out.push(item);
+        continue;
+      }
+      if (kind !== 'pdf') { out.push(item); continue; }
+      let pdf;
+      try { pdf = await pdfjsLib.getDocument({ data: await item.file.arrayBuffer() }).promise; }
+      catch (e) { out.push(item); continue; }
+      const nums = expandRange(item.pageRange, pdf.numPages);
+      if (nums.length === 0) { out.push(item); continue; }
+      let m = cache.get(item.file); if (!m) { m = new Map(); cache.set(item.file, m); }
+      const keep = [];
+      for (let k = 0; k < nums.length; k++) {
+        setText('🧹 빈 페이지 확인 중... ' + label + ' - ' + nums[k] + '쪽 (' + (k + 1) + '/' + nums.length + ')');
+        let blank;
+        if (m.has(nums[k])) blank = m.get(nums[k]);
+        else {
+          try { blank = await pdfPageIsBlank(pdf, nums[k]); } catch (e) { blank = false; }
+          m.set(nums[k], blank);
+        }
+        if (blank) removed++; else keep.push(nums[k]);
+      }
+      if (keep.length === nums.length) { out.push(item); continue; }
+      if (keep.length === 0) continue; // 전부 빈 쪽이면 파일째 제외
+      out.push(Object.assign({}, item, { pageRange: numsToRange(keep) }));
+    }
+    return { list: out, removed };
+  }
+
+  function wrap(fnName) {
+    const original = window[fnName];
+    if (typeof original !== 'function') return;
+    window[fnName] = async function () {
+      const chk = document.getElementById('skipBlankChk');
+      window.__blankRemovedCount = 0;
+      if (!chk || !chk.checked || fileList.length === 0) return original.apply(this, arguments);
+      const statusDiv = document.getElementById('status');
+      const ids = ['merge-btn', 'img-high-btn', 'img-low-btn', 'compress-btn', 'split-btn', 'orient-btn'];
+      const setBtn = (d) => ids.forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = d; });
+      setBtn(true);
+      let res;
+      try {
+        res = await removeBlankPages(fileList, (t) => { statusDiv.innerText = t; statusDiv.style.color = '#2563eb'; });
+      } catch (err) {
+        console.warn('빈 페이지 확인 실패, 전체 쪽으로 진행:', err);
+        res = { list: fileList, removed: 0 };
+      }
+      setBtn(false);
+      if (res.list.length === 0) {
+        statusDiv.innerText = '⚠️ 모든 쪽이 빈 페이지로 판단되어 병합할 내용이 없습니다. "빈 페이지 제외"를 해제하고 다시 시도해 주세요.';
+        statusDiv.style.color = '#b45309';
+        return;
+      }
+      window.__blankRemovedCount = res.removed;
+      const realList = fileList;
+      fileList = res.list;
+      try { await original.apply(this, arguments); } finally { fileList = realList; }
+      if (res.removed > 0 && /^✅/.test(statusDiv.innerText) && !window.__orientRunning) {
+        statusDiv.innerText += ' (빈 페이지 ' + res.removed + '쪽 제외)';
+      }
+    };
+  }
+  wrap('mergeFiles');
+  wrap('mergeFilesCompressed');
+})();
+</script>
+
 <script>/*mobile-fontfix-js*/
 (function(){try{if(!window.matchMedia||!matchMedia('(max-width:640px)').matches)return;var MIN=14;
 function fix(root){var list=[];if(root.nodeType!==1)return;list.push(root);var q=root.querySelectorAll('*');for(var i=0;i<q.length;i++)list.push(q[i]);
