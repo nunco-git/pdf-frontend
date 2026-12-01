@@ -4481,12 +4481,171 @@ async function splitPdfByPage() {
     return c;
   }
 
+
+  // ── 큰 글자(제목) 영역을 찾아 4방향으로 읽어 보고 가장 또렷이 읽히는 방향을 고른다 ──
+  let readWorkerPromise = null;
+  function getReadWorker() {
+    if (!readWorkerPromise) {
+      readWorkerPromise = (async () => {
+        await loadTesseractScript();
+        const w = await Tesseract.createWorker(['kor', 'eng'], 1);
+        await w.setParameters({ tessedit_pageseg_mode: '6' });
+        return w;
+      })();
+      readWorkerPromise.catch(() => { readWorkerPromise = null; });
+    }
+    return readWorkerPromise;
+  }
+
+  // 글자 크기가 비슷한 덩어리(연결요소)를 묶어 "큰 글자 묶음" 후보를 큰 순서로 돌려준다. 좌표는 src 기준.
+  function findBigTextRegions(src, maxCandidates) {
+    const sc = Math.min(1, 1000 / Math.max(src.width, src.height));
+    const w = Math.max(8, Math.round(src.width * sc)), h = Math.max(8, Math.round(src.height * sc));
+    const wc = document.createElement('canvas'); wc.width = w; wc.height = h;
+    const wx = wc.getContext('2d', { willReadFrequently: true });
+    wx.fillStyle = '#fff'; wx.fillRect(0, 0, w, h);
+    wx.drawImage(src, 0, 0, w, h);
+    const d = wx.getImageData(0, 0, w, h).data;
+    const gray = new Uint8Array(w * h);
+    for (let i = 0, j = 0; i < gray.length; i++, j += 4) gray[i] = (d[j] * 0.299 + d[j + 1] * 0.587 + d[j + 2] * 0.114) | 0;
+    // 적분 이미지로 지역 평균 대비 어두운 점 = 글자(그림자·얼룩에 강함)
+    const W1 = w + 1;
+    const integ = new Uint32Array(W1 * (h + 1));
+    for (let y = 0; y < h; y++) {
+      let row = 0;
+      for (let x = 0; x < w; x++) { row += gray[y * w + x]; integ[(y + 1) * W1 + x + 1] = integ[y * W1 + x + 1] + row; }
+    }
+    const R = Math.max(8, Math.round(Math.max(w, h) * 0.02));
+    const ink = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+      const y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1);
+      for (let x = 0; x < w; x++) {
+        const x0 = Math.max(0, x - R), x1 = Math.min(w, x + R + 1);
+        const sum = integ[y1 * W1 + x1] - integ[y0 * W1 + x1] - integ[y1 * W1 + x0] + integ[y0 * W1 + x0];
+        const mean = sum / ((x1 - x0) * (y1 - y0));
+        if (gray[y * w + x] < mean - 25) ink[y * w + x] = 1;
+      }
+    }
+    // 연결요소(8방향)
+    const lab = new Int32Array(w * h);
+    const parent = [0];
+    const find = (a) => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (!ink[i]) continue;
+        const nb = [];
+        if (x > 0 && lab[i - 1]) nb.push(lab[i - 1]);
+        if (y > 0) {
+          if (lab[i - w]) nb.push(lab[i - w]);
+          if (x > 0 && lab[i - w - 1]) nb.push(lab[i - w - 1]);
+          if (x < w - 1 && lab[i - w + 1]) nb.push(lab[i - w + 1]);
+        }
+        if (nb.length === 0) { parent.push(parent.length); lab[i] = parent.length - 1; }
+        else {
+          let m = find(nb[0]);
+          for (let k = 1; k < nb.length; k++) { const r = find(nb[k]); if (r < m) m = r; }
+          lab[i] = m;
+          for (let k = 0; k < nb.length; k++) { const r = find(nb[k]); if (r !== m) parent[r] = m; }
+        }
+      }
+    }
+    const comps = new Map();
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (!lab[i]) continue;
+        const r = find(lab[i]);
+        let c = comps.get(r);
+        if (!c) { c = { x0: x, y0: y, x1: x, y1: y, n: 0 }; comps.set(r, c); }
+        if (x < c.x0) c.x0 = x; if (x > c.x1) c.x1 = x; if (y < c.y0) c.y0 = y; if (y > c.y1) c.y1 = y; c.n++;
+      }
+    }
+    const side = Math.max(w, h);
+    const minS = Math.max(6, side * 0.006), maxS = side * 0.15;
+    const glyphs = [];
+    comps.forEach((c) => {
+      const cw = c.x1 - c.x0 + 1, ch = c.y1 - c.y0 + 1, size = Math.max(cw, ch);
+      const asp = cw / ch, fill = c.n / (cw * ch);
+      if (size < minS || size > maxS || asp < 0.2 || asp > 5 || fill < 0.12 || fill > 0.92) return;
+      glyphs.push({ x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1, size, cx: (c.x0 + c.x1) / 2, cy: (c.y0 + c.y1) / 2 });
+    });
+    if (glyphs.length > 6000) return [];
+    // 크기가 비슷하고 가까운 것끼리 묶기
+    const gp = glyphs.map((_, i) => i);
+    const gf = (a) => { while (gp[a] !== a) { gp[a] = gp[gp[a]]; a = gp[a]; } return a; };
+    glyphs.sort((a, b) => a.cx - b.cx);
+    for (let i = 0; i < glyphs.length; i++) {
+      const a = glyphs[i];
+      for (let j = i + 1; j < glyphs.length; j++) {
+        const b = glyphs[j];
+        if (b.cx - a.cx > Math.max(a.size, b.size) * 1.8) break;
+        const mx = Math.max(a.size, b.size), mn = Math.min(a.size, b.size);
+        if (mn / mx < 0.55) continue;
+        if (Math.hypot(a.cx - b.cx, a.cy - b.cy) > mx * 1.8) continue;
+        const ra = gf(i), rb = gf(j);
+        if (ra !== rb) gp[rb] = ra;
+      }
+    }
+    const groups = new Map();
+    glyphs.forEach((g, i) => { const r = gf(i); (groups.get(r) || groups.set(r, []).get(r)).push(g); });
+    const list = [];
+    groups.forEach((arr) => {
+      if (arr.length < 3) return;
+      const sizes = arr.map((g) => g.size).sort((a, b) => a - b);
+      const med = sizes[Math.floor(sizes.length / 2)];
+      let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+      arr.forEach((g) => { x0 = Math.min(x0, g.x0); y0 = Math.min(y0, g.y0); x1 = Math.max(x1, g.x1); y1 = Math.max(y1, g.y1); });
+      const pad = med * 0.6;
+      const k = 1 / sc;
+      list.push({ med: med / sc, n: arr.length,
+        x: Math.max(0, Math.floor((x0 - pad) * k)), y: Math.max(0, Math.floor((y0 - pad) * k)),
+        w: 0, h: 0, x1: Math.min(src.width, Math.ceil((x1 + pad) * k)), y1: Math.min(src.height, Math.ceil((y1 + pad) * k)) });
+    });
+    list.sort((a, b) => b.med - a.med);
+    return list.slice(0, maxCandidates).map((r) => ({ x: r.x, y: r.y, w: r.x1 - r.x, h: r.y1 - r.y, med: r.med, n: r.n }));
+  }
+
+  // 큰 글자 영역 후보를 4방향으로 읽어, 한 방향만 뚜렷이 잘 읽히면 그 각도를 돌려준다. 판단 불가면 null
+  async function detectAngleByBigText(canvas) {
+    const regions = findBigTextRegions(canvas, 3);
+    if (regions.length === 0) return null;
+    const worker = await getReadWorker();
+    for (const r of regions) {
+      if (r.w < 12 || r.h < 12) continue;
+      let crop = whiteCanvas(r.w, r.h);
+      crop.getContext('2d').drawImage(canvas, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+      // 글자가 너무 작으면(약 40px 미만) 키운다(읽기 정확도). 너무 크면 긴 변 1600px로 줄인다.
+      const f = Math.min(2.5, Math.max(1, 40 / r.med));
+      if (f > 1) {
+        const up = whiteCanvas(crop.width * f, crop.height * f);
+        up.getContext('2d').drawImage(crop, 0, 0, up.width, up.height);
+        crop = up;
+      }
+      crop = scaledCanvas(crop, 1600);
+      const res = [];
+      for (const a of [0, 90, 180, 270]) {
+        try {
+          const { data } = await worker.recognize(rotatedCanvas(crop, a));
+          const txt = (data.text || '').replace(/\s/g, '');
+          const valid = txt.length ? (txt.match(/[가-힣A-Za-z0-9]/g) || []).length / txt.length : 0;
+          res.push({ a, conf: data.confidence || 0, len: txt.length, valid });
+        } catch (e) { res.push({ a, conf: 0, len: 0, valid: 0 }); }
+      }
+      const sc2 = (x) => (x.len >= 2 ? x.conf * x.valid : 0);
+      res.sort((x, y) => sc2(y) - sc2(x));
+      const best = res[0], second = res[1];
+      if (sc2(best) >= 50 && best.valid >= 0.7 && sc2(best) - sc2(second) >= 15) return best.a;
+    }
+    return null;
+  }
+
   // 글자가 있는 PDF 쪽: 시계방향 보정 각도. { ang: 0|90|180|270|null, chars }
   async function detectAngleByText(page) {
     const vp = page.getViewport({ scale: 1 });
     const tc = await page.getTextContent();
     const w = { 0: 0, 90: 0, 180: 0, 270: 0 };
-    let total = 0, chars = 0;
+    let total = 0, chars = 0, cnt = 0;
     for (const it of tc.items) {
       const len = (it.str || '').replace(/\s/g, '').length;
       if (!len || !it.transform) continue;
@@ -4496,10 +4655,12 @@ async function splitPdfByPage() {
       const th = Math.atan2(m[1], m[0]) * 180 / Math.PI;
       const q = Math.round(th / 90) * 90;
       if (Math.abs(th - q) > 20) continue;
-      w[(360 - (((q % 360) + 360) % 360)) % 360] += len;
-      total += len;
+      const fs = Math.hypot(m[0], m[1]); // 글자 크기: 큰 글자(제목)일수록 더 큰 비중으로 투표
+      w[(360 - (((q % 360) + 360) % 360)) % 360] += len * fs * fs;
+      total += len * fs * fs;
+      cnt += len;
     }
-    if (total < TEXT_MIN_CHARS) return { ang: null, chars };
+    if (cnt < TEXT_MIN_CHARS) return { ang: null, chars };
     let best = 0;
     [90, 180, 270].forEach((a) => { if (w[a] > w[best]) best = a; });
     return { ang: (w[best] / total >= TEXT_MIN_RATIO) ? best : null, chars };
@@ -4515,6 +4676,11 @@ async function splitPdfByPage() {
   }
   // 판별 + 검증: 판별한 각도로 돌린 그림을 다시 판별해 0도(바로 섬)가 나와야 인정한다. 실패 시 null
   async function detectAngleByOcrVerified(canvas) {
+    try {
+      const big = await detectAngleByBigText(canvas);
+      if (big !== null) { console.log('[방향수정] 큰 글자 기준 판별:', big); return big; }
+      console.log('[방향수정] 큰 글자로 판별 못 함 -> 문자 방향 인식 사용');
+    } catch (e) { console.warn('[방향수정] 큰 글자 판별 실패, 문자 방향 인식으로 계속:', e); }
     const r = await osdRaw(canvas);
     if (r && r.conf >= OCR_MIN_CONFIDENCE) {
       if (r.ang === 0) return 0;
