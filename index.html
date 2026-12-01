@@ -589,6 +589,12 @@
       flex-shrink: 0;
     }
     .pdf-page-canvas { width: 100%; height: auto; display: block; } /* 원본 페이지 세로:가로 비율 그대로 유지 */
+    .pdf-page-tools { position: absolute; top: 6px; right: 8px; z-index: 4; display: flex; align-items: center; gap: 4px; }
+    .pdf-page-tools .pdf-page-label { position: static; }
+    .pdf-rot-btn { width: 26px; height: 24px; border: none; border-radius: 12px; background: rgba(37,99,235,0.92); color: #fff; font-size: 15px; font-weight: 800; line-height: 1; cursor: pointer; padding: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+    .pdf-rot-btn:hover { background: #1d4ed8; transform: scale(1.08); }
+    .img-rot-tools { position: absolute; top: 6px; right: 8px; z-index: 6; display: flex; gap: 4px; }
+    .preview-box.image-fit-width .img-rot-tools { position: sticky; float: right; margin-right: 8px; }
     .pdf-page-label {
       position: absolute;
       top: 6px; right: 8px;
@@ -1010,6 +1016,7 @@
 .preview-placeholder{font-size:15px !important}
 /* 원본 페이지 세로:가로 비율 그대로 유지 */
     .pdf-page-label{font-size:14px !important}
+.pdf-rot-btn{width:34px !important;height:30px !important;font-size:17px !important}
 .pdf-page-loading{font-size:15px !important}
 .pdf-current-page-badge{font-size:15px !important}
 .excel-sheet-tab-btn{font-size:14px !important}
@@ -1751,6 +1758,7 @@ async function showPreview(itemData) {
     // - 가로 맞춤: 박스 너비에 꽉 채우고, 세로로 넘치는 부분은 스크롤해서 보게 한다
     //   (PDF의 가로 맞춤이 확대되어 커 보이는 것과 같은 효과).
     previewBox.classList.toggle('image-fit-width', previewFitMode === 'width');
+    addImageRotateTools(previewBox, itemData);
     if (isTiffFile(file)) {
       try {
         const tiffCanvas = await decodeTiffToCanvas(file);
@@ -1840,7 +1848,11 @@ async function showPreview(itemData) {
         // 기본 CSS(.pdf-page-wrap)의 height:auto가 !important라서, 일반 인라인
         // 스타일로는 못 이기므로 setProperty의 'important' 우선순위로 지정한다.
         if (previewFitMode === 'height') wrap.style.setProperty('height', `${fitHeightPx}px`, 'important');
-        wrap.innerHTML = `<div class="pdf-page-label">${i} / ${pdf.numPages}</div><div class="pdf-page-loading">불러오는 중...</div>`;
+        wrap.innerHTML = `<div class="pdf-page-tools"><span class="pdf-page-label">${i} / ${pdf.numPages}</span><button type="button" class="pdf-rot-btn" data-d="270" title="이 쪽만 반시계 90° 회전">↺</button><button type="button" class="pdf-rot-btn" data-d="90" title="이 쪽만 시계 90° 회전">↻</button></div><div class="pdf-page-loading">불러오는 중...</div>`;
+        updatePageRotLabel(wrap, itemData);
+        wrap.querySelectorAll('.pdf-rot-btn').forEach((btn) => {
+          btn.addEventListener('click', (ev) => { ev.stopPropagation(); rotatePreviewPage(pdf, wrap, itemData, parseInt(btn.dataset.d, 10)); });
+        });
         scrollWrap.appendChild(wrap);
         renderObserver.observe(wrap);
         pageVisibilityObserver.observe(wrap);
@@ -2194,11 +2206,54 @@ function escapeHtmlForPreview(str) {
     .replace(/\n/g, '<br>');
 }
 
+function updatePageRotLabel(wrap, itemData) {
+  const n = parseInt(wrap.dataset.pageNum, 10);
+  const extra = ((itemData.pageRotations || {})[n] || 0) % 360;
+  const label = wrap.querySelector('.pdf-page-label');
+  if (!label) return;
+  const total = label.textContent.split('·')[0].trim();
+  label.textContent = total + (extra ? ' · ' + extra + '°' : '');
+}
+
+// 미리보기에서 한 쪽만 회전: 이 쪽의 회전값을 저장하고 그 쪽만 다시 그린다. (병합·압축병합·이미지변환·나누기 때 반영됨)
+async function rotatePreviewPage(pdf, wrap, itemData, delta) {
+  const n = parseInt(wrap.dataset.pageNum, 10);
+  if (!itemData.pageRotations) itemData.pageRotations = {};
+  const next = (((itemData.pageRotations[n] || 0) + delta) % 360 + 360) % 360;
+  if (next) itemData.pageRotations[n] = next; else delete itemData.pageRotations[n];
+  updatePageRotLabel(wrap, itemData);
+  const old = wrap.querySelector('canvas');
+  if (old) old.remove();
+  if (!wrap.querySelector('.pdf-page-loading')) {
+    const ld = document.createElement('div');
+    ld.className = 'pdf-page-loading'; ld.textContent = '불러오는 중...';
+    wrap.appendChild(ld);
+  }
+  await renderPdfPage(pdf, wrap, itemData);
+}
+
+function addImageRotateTools(previewBox, itemData) {
+  const tools = document.createElement('div');
+  tools.className = 'img-rot-tools';
+  tools.innerHTML = '<button type="button" class="pdf-rot-btn" data-d="270" title="반시계 90° 회전">↺</button><button type="button" class="pdf-rot-btn" data-d="90" title="시계 90° 회전">↻</button>';
+  tools.querySelectorAll('button').forEach((btn) => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const idx = fileList.indexOf(itemData);
+      if (idx < 0) return;
+      updateItemOption(idx, 'rotation', ((itemData.rotation || 0) + parseInt(btn.dataset.d, 10)) % 360);
+      renderFileList(); // 목록의 회전 선택칸 갱신
+    });
+  });
+  previewBox.appendChild(tools);
+}
+
 async function renderPdfPage(pdf, wrap, itemData) {
   try {
     const pageNum = parseInt(wrap.dataset.pageNum, 10);
     const page = await pdf.getPage(pageNum);
-    const baseViewport = page.getViewport({ scale: 1 });
+    const __pageRot = (page.rotate + ((itemData.pageRotations || {})[pageNum] || 0)) % 360;
+    const baseViewport = page.getViewport({ scale: 1, rotation: __pageRot });
     const dpr = window.devicePixelRatio || 1;
 
     let scale;
@@ -2209,7 +2264,7 @@ async function renderPdfPage(pdf, wrap, itemData) {
       const targetWidth = Math.max(wrap.clientWidth, 200);
       scale = (targetWidth / baseViewport.width) * dpr;
     }
-    const viewport = page.getViewport({ scale });
+    const viewport = page.getViewport({ scale, rotation: __pageRot });
 
     // 실제 페이지 비율이 기본값과 다르면 컨테이너 비율을 보정
     // (세로 맞춤 모드에서는 height가 고정값이라 이 비율로 너비가 자동 계산됨)
@@ -4549,10 +4604,12 @@ async function splitPdfByPage() {
         setText('🧭 방향 분석 중... ' + label + ' - ' + nums[k] + '쪽 (' + (k + 1) + '/' + nums.length + ')');
         const page = await pdf.getPage(nums[k]);
         let e;
-        try { e = await analyzePdfPage(page, opt, stats); }
+        const prRot = (item.pageRotations || {})[nums[k]] || 0;
+        const baseRot = ((item.rotation || 0) + prRot) % 360;
+        try { e = await analyzePdfPage(page, Object.assign({}, opt, { manual: baseRot !== 0, rotation: baseRot }), stats); }
         catch (err) { console.warn('[방향수정] 쪽 분석 실패:', err); e = { base: whiteCanvas(100, 140), ang: opt.rotation, status: 'uncertain' }; }
         page.cleanup();
-        e.num = nums[k]; e.initial = e.ang; e.name = name;
+        e.num = nums[k]; e.initial = e.ang; e.name = name; e.baseRot = baseRot;
         entries.push(e);
       }
       units.push({ item, kind: 'pdf', entries });
@@ -4643,15 +4700,16 @@ async function splitPdfByPage() {
         return;
       }
       const base = u.item.rotation || 0;
-      u.entries.forEach((e) => { if (e.ang !== base) changed++; });
-      if (u.entries.every((e) => e.ang === base)) { out.push(u.item); return; }
+      u.entries.forEach((e) => { if (e.ang !== e.baseRot) changed++; });
+      const hasPr = !!(u.item.pageRotations && Object.keys(u.item.pageRotations).length);
+      if (!hasPr && u.entries.every((e) => e.ang === base)) { out.push(u.item); return; }
       const groups = [];
       u.entries.forEach((e) => {
         const last = groups[groups.length - 1];
         if (last && last.ang === e.ang) last.pages.push(e.num);
         else groups.push({ ang: e.ang, pages: [e.num] });
       });
-      groups.forEach((g) => out.push(Object.assign({}, u.item, { pageRange: numsToRange(g.pages), rotation: g.ang })));
+      groups.forEach((g) => out.push(Object.assign({}, u.item, { pageRange: numsToRange(g.pages), rotation: g.ang, pageRotations: undefined })));
     });
     return { list: out, changed };
   }
@@ -4873,6 +4931,78 @@ async function splitPdfByPage() {
   }
   wrap('mergeFiles');
   wrap('mergeFilesCompressed');
+})();
+</script>
+
+<!-- ============================================================
+     미리보기에서 지정한 "쪽별 회전"을 병합/압축 병합/이미지 변환/1쪽씩 나누기에 반영
+     - 파일 항목의 pageRotations({쪽번호: 추가 회전각})를, 같은 각도로 이어지는 쪽 묶음별
+       (쪽 범위 + 회전) 임시 항목으로 풀어서 원래 함수를 실행한다. 목록/미리보기 상태는 바뀌지 않는다.
+     ============================================================ -->
+<script>
+(function () {
+  function expandRange(text, total) {
+    if (!text || !text.trim()) return Array.from({ length: total }, (_, i) => i + 1);
+    const out = [];
+    text.split(',').forEach((part) => {
+      if (part.includes('-')) {
+        const [a, b] = part.split('-').map((n) => parseInt(n.trim(), 10));
+        for (let p = a; p <= b; p++) if (p >= 1 && p <= total) out.push(p);
+      } else {
+        const p = parseInt(part.trim(), 10);
+        if (p >= 1 && p <= total) out.push(p);
+      }
+    });
+    return out;
+  }
+  function numsToRange(nums) {
+    const parts = []; let s = nums[0], prev = nums[0];
+    for (let k = 1; k <= nums.length; k++) {
+      const n = nums[k];
+      if (n === prev + 1) { prev = n; continue; }
+      parts.push(s === prev ? String(s) : s + '-' + prev);
+      s = n; prev = n;
+    }
+    return parts.join(',');
+  }
+  const hasPr = (it) => !!(it.pageRotations && Object.keys(it.pageRotations).length);
+
+  async function applyPageRotations(list) {
+    const out = [];
+    for (const item of list) {
+      const kind = item.kind || window.getFileKind(item.file);
+      if (kind !== 'pdf' || !hasPr(item)) { out.push(item); continue; }
+      let total;
+      try {
+        const pdf = await pdfjsLib.getDocument({ data: await item.file.arrayBuffer() }).promise;
+        total = pdf.numPages;
+      } catch (e) { out.push(Object.assign({}, item, { pageRotations: undefined })); continue; }
+      const nums = expandRange(item.pageRange, total);
+      if (nums.length === 0) { out.push(item); continue; }
+      const groups = [];
+      nums.forEach((n) => {
+        const rot = ((item.rotation || 0) + (item.pageRotations[n] || 0)) % 360;
+        const last = groups[groups.length - 1];
+        if (last && last.rot === rot) last.pages.push(n); else groups.push({ rot, pages: [n] });
+      });
+      groups.forEach((g) => out.push(Object.assign({}, item, { pageRange: numsToRange(g.pages), rotation: g.rot, pageRotations: undefined })));
+    }
+    return out;
+  }
+
+  ['mergeFiles', 'mergeFilesCompressed', 'exportAsImages', 'splitPdfByPage'].forEach((name) => {
+    const orig = window[name];
+    if (typeof orig !== 'function') return;
+    window[name] = async function () {
+      if (!fileList.some(hasPr)) return orig.apply(this, arguments);
+      let expanded;
+      try { expanded = await applyPageRotations(fileList); }
+      catch (e) { console.warn('쪽별 회전 적용 실패:', e); return orig.apply(this, arguments); }
+      const real = fileList;
+      fileList = expanded;
+      try { return await orig.apply(this, arguments); } finally { fileList = real; }
+    };
+  });
 })();
 </script>
 
