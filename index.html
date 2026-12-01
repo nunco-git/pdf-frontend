@@ -763,10 +763,6 @@
     .main-btn-row .btn-secondary { flex: 2 1 140px; width: auto; }
     .main-btn-row .btn-compress { flex: 2 1 140px; width: auto; }
     .main-btn-row .btn-split { flex: 2 1 140px; width: auto; }
-    .main-btn-row .btn-orient { flex: 3 1 170px; width: auto; }
-    .btn-orient { background-color: #eef2ff; color: #4338ca; border: 1.5px solid #6366f1; padding: 11px; font-size: 14.5px; border-radius: 10px; cursor: pointer; font-weight: bold; white-space: nowrap; }
-    .btn-orient:hover:not(:disabled) { background-color: #e0e7ff; }
-    .btn-orient:disabled { background-color: #f8fafc; color: #94a3b8; border-color: #cbd5e1; cursor: not-allowed; }
     .btn-secondary { background-color: white; color: #2563eb; border: 1.5px solid #2563eb; padding: 11px; font-size: 14px; border-radius: 10px; cursor: pointer; font-weight: bold; white-space: nowrap; }
     .btn-secondary:hover { background-color: #eff6ff; }
     .btn-secondary:disabled { background-color: #f8fafc; color: #94a3b8; border-color: #cbd5e1; cursor: not-allowed; }
@@ -907,7 +903,7 @@
       .file-select-box { padding: 16px; }
       .file-select-box strong { font-size: 14px; }
       .main-btn-row { flex-direction: column; }
-      .main-btn-row .btn-main, .main-btn-row .btn-secondary, .main-btn-row .btn-compress, .main-btn-row .btn-split, .main-btn-row .btn-orient { flex: 1 1 auto; }
+      .main-btn-row .btn-main, .main-btn-row .btn-secondary, .main-btn-row .btn-compress, .main-btn-row .btn-split { flex: 1 1 auto; }
       .file-info { max-width: 55vw; }
       .opt-field { min-width: 90px; }
       .btn-main, .btn-secondary { font-size: 14px; padding: 12px; }
@@ -958,7 +954,6 @@
          차지하게 하고 나머지 3개(최대압축/이미지 고화질·저화질)는 그 아래
          한 줄로 배치한다. */
       .main-btn-row .btn-main { flex: 1 1 58%; }
-      .main-btn-row .btn-orient { flex: 1 1 36%; padding: 9px; font-size: 13.5px; }
     }
 
     /* 매우 낮은 화면(작은 창/저해상도 노트북)에서는 한 번 더 압축 */
@@ -977,7 +972,6 @@
        480px 이하에서 별도로 이미 적용됨). */
     @media (min-width: 481px) and (max-width: 1000px) {
       .main-btn-row .btn-main { flex: 1 1 58%; }
-      .main-btn-row .btn-orient { flex: 1 1 36%; }
     }
 
     /* 파일이 들어와 미리보기 중일 때(.has-active-preview)만 목록창/미리보기창을
@@ -1024,7 +1018,6 @@
 .compress-note{font-size:14px !important}
 .btn-reset{font-size:14px !important}
 .blank-opt{font-size:14px !important}
-.btn-orient{font-size:15px !important}
 .promo-tools-title{font-size:16px !important}
 /* 다운로드 경고창 대처 안내 */
     .promo-dl-guide{font-size:15px !important}
@@ -1140,14 +1133,12 @@
       <div class="action-btn-group">
         <div class="main-btn-row">
           <button class="btn-main" id="merge-btn" onclick="mergeFiles()" disabled>PDF 변환 및 병합하여 다운로드</button>
-          <button class="btn-orient" id="orient-btn" onclick="mergeFilesAutoOrient()" disabled title="뒤집히거나 옆으로 누운 쪽을 자동으로 바로잡아서 병합합니다">🧭 방향 수정하여 병합</button>
           <button class="btn-compress" id="compress-btn" onclick="mergeFilesCompressed()" disabled>🗜️ 최대 압축 병합</button>
           <button class="btn-split" id="split-btn" onclick="splitPdfByPage()" disabled>✂️ 1쪽씩 나누기</button>
           <button class="btn-secondary" id="img-high-btn" onclick="exportAsImages('high')" disabled>🖼️ 이미지 변환 (고화질)</button>
           <button class="btn-secondary" id="img-low-btn" onclick="exportAsImages('low')" disabled>🖼️ 이미지 변환 (저화질)</button>
         </div>
         <div class="compress-note">최대 압축 병합: 모든 페이지를 저해상도 이미지로 다시 찍어 압축합니다 — 글자를 선택·검색할 수 없게 됩니다.</div>
-        <div class="compress-note" style="color:#4338ca;">방향 수정하여 병합: 글자 방향(일반 PDF)·문자 인식(스캔본·이미지)으로 방향을 찾은 뒤, <b>확인 화면에서 쪽별 결과를 보고 직접 고쳐서</b> 병합합니다. 스캔본 분석은 처음 한 번 인식 데이터를 내려받느라 시간이 걸릴 수 있습니다(파일 내용은 외부로 전송되지 않음).</div>
         <div class="compress-note" style="color:#7c3aed;">HWPX·엑셀·워드(근사변환 표시 파일): 화면 모양을 이미지로 바꿔 병합하므로 글자 선택·검색이 안 되고 원본과 줄바꿈·쪽 수가 다를 수 있습니다. 정확한 문서는 PDF로 저장해서 올려주세요.</div>
       </div>
       <div id="status"></div>
@@ -1453,7 +1444,6 @@ function renderFileList() {
   const imgLowBtn = document.getElementById('img-low-btn');
   const compressBtn = document.getElementById('compress-btn');
   const splitBtn = document.getElementById('split-btn');
-  const orientBtn = document.getElementById('orient-btn');
   container.innerHTML = '';
 
   if (fileList.length === 0) {
@@ -1466,7 +1456,6 @@ function renderFileList() {
     if (imgLowBtn) imgLowBtn.disabled = true;
     if (compressBtn) compressBtn.disabled = true;
     if (splitBtn) splitBtn.disabled = true;
-    if (orientBtn) orientBtn.disabled = true;
     showPreview(null);
     return;
   }
@@ -1476,7 +1465,6 @@ function renderFileList() {
   if (imgLowBtn) imgLowBtn.disabled = false;
   if (compressBtn) compressBtn.disabled = false;
   if (splitBtn) splitBtn.disabled = false;
-  if (orientBtn) orientBtn.disabled = false;
 
   fileList.forEach((itemData, index) => {
     const file = itemData.file;
@@ -2449,7 +2437,7 @@ async function exportAsImages(quality) {
   const ext = isHigh ? 'png' : 'jpg';
   const jpegQuality = 0.6;
 
-  const buttons = [document.getElementById('merge-btn'), document.getElementById('img-high-btn'), document.getElementById('img-low-btn'), document.getElementById('compress-btn'), document.getElementById('split-btn'), document.getElementById('orient-btn')];
+  const buttons = [document.getElementById('merge-btn'), document.getElementById('img-high-btn'), document.getElementById('img-low-btn'), document.getElementById('compress-btn'), document.getElementById('split-btn')];
   buttons.forEach(b => { if (b) b.disabled = true; });
   statusDiv.style.color = '#2563eb';
 
@@ -2578,7 +2566,7 @@ async function mergeFilesCompressed() {
   const jpegQuality = 0.35;
   const maxImageDim = 1200;
 
-  const buttons = [document.getElementById('merge-btn'), document.getElementById('img-high-btn'), document.getElementById('img-low-btn'), document.getElementById('compress-btn'), document.getElementById('split-btn'), document.getElementById('orient-btn')];
+  const buttons = [document.getElementById('merge-btn'), document.getElementById('img-high-btn'), document.getElementById('img-low-btn'), document.getElementById('compress-btn'), document.getElementById('split-btn')];
   buttons.forEach(b => { if (b) b.disabled = true; });
   statusDiv.style.color = '#2563eb';
 
@@ -2710,7 +2698,7 @@ async function splitPdfByPage() {
   const statusDiv = document.getElementById('status');
   if (fileList.length === 0) { alert('파일을 1개 이상 선택해 주세요.'); return; }
 
-  const buttons = [document.getElementById('merge-btn'), document.getElementById('img-high-btn'), document.getElementById('img-low-btn'), document.getElementById('compress-btn'), document.getElementById('split-btn'), document.getElementById('orient-btn')];
+  const buttons = [document.getElementById('merge-btn'), document.getElementById('img-high-btn'), document.getElementById('img-low-btn'), document.getElementById('compress-btn'), document.getElementById('split-btn')];
   buttons.forEach(b => { if (b) b.disabled = true; });
   statusDiv.style.color = '#2563eb';
 
@@ -3505,7 +3493,7 @@ async function splitPdfByPage() {
       const hasDoc = fileList.some((it) => DOCPAGE_KINDS.includes(it.kind || window.getFileKind(it.file)));
       if (!hasDoc) return original.apply(this, arguments);
       const statusDiv = document.getElementById('status');
-      const buttons = ['merge-btn', 'img-high-btn', 'img-low-btn', 'compress-btn', 'split-btn', 'orient-btn'].map((id) => document.getElementById(id));
+      const buttons = ['merge-btn', 'img-high-btn', 'img-low-btn', 'compress-btn', 'split-btn'].map((id) => document.getElementById(id));
       buttons.forEach((b) => { if (b) b.disabled = true; });
       const realList = fileList;
       let converted;
@@ -4355,627 +4343,6 @@ async function splitPdfByPage() {
   setInterval(load, 60000);
 })();
 </script>
-<!-- ============================================================
-     방향 수정하여 병합 (확인 화면 포함)
-     1) 분석: PDF 쪽/이미지마다 방향을 판별한다.
-        - 글자가 있는 PDF 쪽: 글자 진행 방향(텍스트 행렬)로 판별
-        - 글자가 없는 스캔 쪽·이미지: Tesseract OSD로 판별하고, 판별한 각도로 돌려서 한 번 더 검증한다.
-          (검증에 실패하거나 신뢰도가 낮으면 "확인 필요"로 표시하고 건드리지 않는다)
-     2) 확인 화면: 쪽별 썸네일(보정 후 모양)을 보여주고, 틀린 쪽은 ↺ ↻ 180° 버튼으로 직접 고친다.
-     3) "이대로 병합": 최종 각도를 쪽(또는 연속된 쪽 묶음)별 "회전"으로 지정한 임시 목록으로 기존 mergeFiles()를 실행한다.
-     모든 처리는 브라우저 안에서만 이뤄진다(인식 도구/방향 데이터만 처음에 CDN에서 내려받음).
-     ============================================================ -->
-<style>
-  .orv-overlay { position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 100001; display: flex; align-items: center; justify-content: center; padding: 14px; }
-  .orv-box { background: #fff; border-radius: 14px; width: min(1400px, 96vw); height: min(900px, 92vh); display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,0.3); overflow: hidden; user-select: none; }
-  .orv-head { padding: 14px 18px 10px; border-bottom: 1px solid #e2e8f0; }
-  .orv-title { font-size: 18px; font-weight: 800; color: #1e293b; }
-  .orv-sub { font-size: 13px; color: #64748b; margin-top: 4px; line-height: 1.5; }
-  .orv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; font-size: 13px; font-weight: 700; color: #334155; }
-  .orv-bar label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
-  .orv-grid { flex: 1; overflow: auto; padding: 14px 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; align-content: start; background: #f8fafc; }
-  .orv-card { background: #fff; border: 2px solid #e2e8f0; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-  .orv-card.st-fixed { border-color: #86efac; }
-  .orv-card.st-uncertain { border-color: #f59e0b; background: #fffbeb; }
-  .orv-card.st-edited { border-color: #60a5fa; }
-  .orv-card.st-blank { opacity: 0.45; }
-  .orv-thumb { height: 190px; display: flex; align-items: center; justify-content: center; background: #f1f5f9; border-radius: 6px; overflow: hidden; }
-  .orv-thumb canvas { max-width: 100%; max-height: 100%; width: auto; height: auto; box-shadow: 0 1px 4px rgba(0,0,0,0.2); background: #fff; }
-  .orv-name { font-size: 12px; color: #475569; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .orv-badge { font-size: 12px; font-weight: 800; border-radius: 10px; padding: 2px 8px; align-self: flex-start; }
-  .st-ok .orv-badge { background: #f1f5f9; color: #64748b; }
-  .st-fixed .orv-badge { background: #dcfce7; color: #166534; }
-  .st-uncertain .orv-badge { background: #fef3c7; color: #b45309; }
-  .st-edited .orv-badge { background: #dbeafe; color: #1d4ed8; }
-  .st-manual .orv-badge { background: #ede9fe; color: #6d28d9; }
-  .st-blank .orv-badge { background: #f1f5f9; color: #94a3b8; }
-  .orv-btns { display: flex; gap: 4px; }
-  .orv-btns button { flex: 1; border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 4px 0; font-size: 13px; font-weight: 700; cursor: pointer; color: #334155; }
-  .orv-btns button:hover { background: #eff6ff; border-color: #93c5fd; }
-  .orv-foot { padding: 12px 18px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px; }
-  .orv-foot button { padding: 10px 22px; border-radius: 8px; font-size: 15px; font-weight: 800; cursor: pointer; border: 1.5px solid #cbd5e1; background: #fff; color: #475569; }
-  .orv-foot .orv-ok { background: #2563eb; border-color: #2563eb; color: #fff; }
-  .orv-foot .orv-ok:hover { background: #1d4ed8; }
-  @media (max-width: 640px) { .orv-grid { grid-template-columns: repeat(2, 1fr); } .orv-thumb { height: 150px; } }
-</style>
-<script>
-(function () {
-  const TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-  const TESS_SRI = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
-  const OCR_MIN_CONFIDENCE = 2.5;
-  const TEXT_MIN_CHARS = 8;
-  const TEXT_MIN_RATIO = 0.6;
-  const OCR_MAX_SIDE = 1400;
-  const THUMB_SIDE = 260;
-
-  let osdWorkerPromise = null;
-
-  function loadTesseractScript() {
-    if (window.Tesseract) return Promise.resolve();
-    return new Promise((resolve, reject) => {
-      const sc = document.createElement('script');
-      sc.src = TESS_URL; sc.integrity = TESS_SRI; sc.crossOrigin = 'anonymous';
-      sc.onload = () => resolve();
-      sc.onerror = () => reject(new Error('문자 인식 라이브러리를 불러오지 못했습니다.'));
-      document.head.appendChild(sc);
-    });
-  }
-  function getOsdWorker() {
-    if (!osdWorkerPromise) {
-      osdWorkerPromise = (async () => {
-        await loadTesseractScript();
-        return await Tesseract.createWorker('osd', 0, { legacyCore: true, legacyLang: true });
-      })();
-      osdWorkerPromise.catch(() => { osdWorkerPromise = null; });
-    }
-    return osdWorkerPromise;
-  }
-
-  function expandRange(text, total) {
-    if (!text || !text.trim()) return Array.from({ length: total }, (_, i) => i + 1);
-    const out = [];
-    text.split(',').forEach((part) => {
-      if (part.includes('-')) {
-        const [a, b] = part.split('-').map((n) => parseInt(n.trim(), 10));
-        for (let p = a; p <= b; p++) if (p >= 1 && p <= total) out.push(p);
-      } else {
-        const p = parseInt(part.trim(), 10);
-        if (p >= 1 && p <= total) out.push(p);
-      }
-    });
-    return out;
-  }
-  function numsToRange(nums) {
-    const parts = []; let s = nums[0], prev = nums[0];
-    for (let k = 1; k <= nums.length; k++) {
-      const n = nums[k];
-      if (n === prev + 1) { prev = n; continue; }
-      parts.push(s === prev ? String(s) : s + '-' + prev);
-      s = n; prev = n;
-    }
-    return parts.join(',');
-  }
-
-  function whiteCanvas(w, h) {
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
-    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-    return c;
-  }
-  function scaledCanvas(src, maxSide) {
-    const s = Math.min(1, maxSide / Math.max(src.width, src.height));
-    const c = whiteCanvas(src.width * s, src.height * s);
-    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
-    return c;
-  }
-  // 시계방향 ang도 돌린 새 캔버스
-  function rotatedCanvas(src, ang) {
-    ang = ((ang % 360) + 360) % 360;
-    if (ang === 0) return src;
-    const swap = ang === 90 || ang === 270;
-    const c = whiteCanvas(swap ? src.height : src.width, swap ? src.width : src.height);
-    const ctx = c.getContext('2d');
-    ctx.translate(c.width / 2, c.height / 2);
-    ctx.rotate(ang * Math.PI / 180);
-    ctx.drawImage(src, -src.width / 2, -src.height / 2);
-    return c;
-  }
-
-
-  // ── 큰 글자(제목) 영역을 찾아 4방향으로 읽어 보고 가장 또렷이 읽히는 방향을 고른다 ──
-  // 인식 작업자(워커) 풀: 여러 쪽을 동시에 읽어 시간을 줄인다.
-  const POOL_SIZE = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 1));
-  let readPoolPromise = null;
-  const poolWaiters = [];
-  function getReadPool() {
-    if (!readPoolPromise) {
-      readPoolPromise = (async () => {
-        await loadTesseractScript();
-        const ws = await Promise.all(Array.from({ length: POOL_SIZE }, async () => {
-          const w = await Tesseract.createWorker(['kor', 'eng'], 1);
-          await w.setParameters({ tessedit_pageseg_mode: '6' });
-          return { w, busy: false };
-        }));
-        return ws;
-      })();
-      readPoolPromise.catch(() => { readPoolPromise = null; });
-    }
-    return readPoolPromise;
-  }
-  async function withReadWorker(fn) {
-    const pool = await getReadPool();
-    let slot = pool.find((x) => !x.busy);
-    if (!slot) slot = await new Promise((res) => poolWaiters.push(res));
-    slot.busy = true;
-    try { return await fn(slot.w); }
-    finally {
-      slot.busy = false;
-      const next = poolWaiters.shift();
-      if (next) { slot.busy = true; next(slot); }
-    }
-  }
-
-  // 글자 크기가 비슷한 덩어리(연결요소)를 묶어 "큰 글자 묶음" 후보를 큰 순서로 돌려준다. 좌표는 src 기준.
-  function findBigTextRegions(src, maxCandidates) {
-    const sc = Math.min(1, 1000 / Math.max(src.width, src.height));
-    const w = Math.max(8, Math.round(src.width * sc)), h = Math.max(8, Math.round(src.height * sc));
-    const wc = document.createElement('canvas'); wc.width = w; wc.height = h;
-    const wx = wc.getContext('2d', { willReadFrequently: true });
-    wx.fillStyle = '#fff'; wx.fillRect(0, 0, w, h);
-    wx.drawImage(src, 0, 0, w, h);
-    const d = wx.getImageData(0, 0, w, h).data;
-    const gray = new Uint8Array(w * h);
-    for (let i = 0, j = 0; i < gray.length; i++, j += 4) gray[i] = (d[j] * 0.299 + d[j + 1] * 0.587 + d[j + 2] * 0.114) | 0;
-    // 적분 이미지로 지역 평균 대비 어두운 점 = 글자(그림자·얼룩에 강함)
-    const W1 = w + 1;
-    const integ = new Uint32Array(W1 * (h + 1));
-    for (let y = 0; y < h; y++) {
-      let row = 0;
-      for (let x = 0; x < w; x++) { row += gray[y * w + x]; integ[(y + 1) * W1 + x + 1] = integ[y * W1 + x + 1] + row; }
-    }
-    const R = Math.max(8, Math.round(Math.max(w, h) * 0.02));
-    const ink = new Uint8Array(w * h);
-    for (let y = 0; y < h; y++) {
-      const y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1);
-      for (let x = 0; x < w; x++) {
-        const x0 = Math.max(0, x - R), x1 = Math.min(w, x + R + 1);
-        const sum = integ[y1 * W1 + x1] - integ[y0 * W1 + x1] - integ[y1 * W1 + x0] + integ[y0 * W1 + x0];
-        const mean = sum / ((x1 - x0) * (y1 - y0));
-        if (gray[y * w + x] < mean - 25) ink[y * w + x] = 1;
-      }
-    }
-    // 연결요소(8방향)
-    const lab = new Int32Array(w * h);
-    const parent = [0];
-    const find = (a) => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const i = y * w + x;
-        if (!ink[i]) continue;
-        const nb = [];
-        if (x > 0 && lab[i - 1]) nb.push(lab[i - 1]);
-        if (y > 0) {
-          if (lab[i - w]) nb.push(lab[i - w]);
-          if (x > 0 && lab[i - w - 1]) nb.push(lab[i - w - 1]);
-          if (x < w - 1 && lab[i - w + 1]) nb.push(lab[i - w + 1]);
-        }
-        if (nb.length === 0) { parent.push(parent.length); lab[i] = parent.length - 1; }
-        else {
-          let m = find(nb[0]);
-          for (let k = 1; k < nb.length; k++) { const r = find(nb[k]); if (r < m) m = r; }
-          lab[i] = m;
-          for (let k = 0; k < nb.length; k++) { const r = find(nb[k]); if (r !== m) parent[r] = m; }
-        }
-      }
-    }
-    const comps = new Map();
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const i = y * w + x;
-        if (!lab[i]) continue;
-        const r = find(lab[i]);
-        let c = comps.get(r);
-        if (!c) { c = { x0: x, y0: y, x1: x, y1: y, n: 0 }; comps.set(r, c); }
-        if (x < c.x0) c.x0 = x; if (x > c.x1) c.x1 = x; if (y < c.y0) c.y0 = y; if (y > c.y1) c.y1 = y; c.n++;
-      }
-    }
-    const side = Math.max(w, h);
-    const minS = Math.max(6, side * 0.006), maxS = side * 0.15;
-    const glyphs = [];
-    comps.forEach((c) => {
-      const cw = c.x1 - c.x0 + 1, ch = c.y1 - c.y0 + 1, size = Math.max(cw, ch);
-      const asp = cw / ch, fill = c.n / (cw * ch);
-      if (size < minS || size > maxS || asp < 0.2 || asp > 5 || fill < 0.12 || fill > 0.92) return;
-      glyphs.push({ x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1, size, cx: (c.x0 + c.x1) / 2, cy: (c.y0 + c.y1) / 2 });
-    });
-    if (glyphs.length > 6000) return [];
-    // 크기가 비슷하고 가까운 것끼리 묶기
-    const gp = glyphs.map((_, i) => i);
-    const gf = (a) => { while (gp[a] !== a) { gp[a] = gp[gp[a]]; a = gp[a]; } return a; };
-    glyphs.sort((a, b) => a.cx - b.cx);
-    for (let i = 0; i < glyphs.length; i++) {
-      const a = glyphs[i];
-      for (let j = i + 1; j < glyphs.length; j++) {
-        const b = glyphs[j];
-        if (b.cx - a.cx > Math.max(a.size, b.size) * 1.8) break;
-        const mx = Math.max(a.size, b.size), mn = Math.min(a.size, b.size);
-        if (mn / mx < 0.55) continue;
-        if (Math.hypot(a.cx - b.cx, a.cy - b.cy) > mx * 1.8) continue;
-        const ra = gf(i), rb = gf(j);
-        if (ra !== rb) gp[rb] = ra;
-      }
-    }
-    const groups = new Map();
-    glyphs.forEach((g, i) => { const r = gf(i); (groups.get(r) || groups.set(r, []).get(r)).push(g); });
-    const list = [];
-    groups.forEach((arr) => {
-      if (arr.length < 3) return;
-      const sizes = arr.map((g) => g.size).sort((a, b) => a - b);
-      const med = sizes[Math.floor(sizes.length / 2)];
-      let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
-      arr.forEach((g) => { x0 = Math.min(x0, g.x0); y0 = Math.min(y0, g.y0); x1 = Math.max(x1, g.x1); y1 = Math.max(y1, g.y1); });
-      const pad = med * 0.6;
-      const k = 1 / sc;
-      list.push({ med: med / sc, n: arr.length,
-        x: Math.max(0, Math.floor((x0 - pad) * k)), y: Math.max(0, Math.floor((y0 - pad) * k)),
-        w: 0, h: 0, x1: Math.min(src.width, Math.ceil((x1 + pad) * k)), y1: Math.min(src.height, Math.ceil((y1 + pad) * k)) });
-    });
-    list.sort((a, b) => b.med - a.med);
-    return list.slice(0, maxCandidates).map((r) => ({ x: r.x, y: r.y, w: r.x1 - r.x, h: r.y1 - r.y, med: r.med, n: r.n }));
-  }
-
-  // 큰 글자 영역 후보를 읽어 방향을 정한다. 0도에서 또렷이 읽히면(대부분의 정상 쪽) 바로 끝낸다.
-  // 아니면 180/90/270도로 돌려 읽어 보고, 한 방향만 뚜렷할 때만 인정한다. 판단 불가면 null
-  async function detectAngleByBigText(canvas) {
-    const regions = findBigTextRegions(canvas, 3);
-    if (regions.length === 0) return null;
-    return await withReadWorker(async (worker) => {
-      const read = async (c, a) => {
-        try {
-          const { data } = await worker.recognize(rotatedCanvas(c, a));
-          const txt = (data.text || '').replace(/\s/g, '');
-          const valid = txt.length ? (txt.match(/[가-힣A-Za-z0-9]/g) || []).length / txt.length : 0;
-          return { a, conf: data.confidence || 0, len: txt.length, valid };
-        } catch (e) { return { a, conf: 0, len: 0, valid: 0 }; }
-      };
-      const score = (x) => (x.len >= 2 ? x.conf * x.valid : 0);
-      for (const r of regions) {
-        if (r.w < 12 || r.h < 12) continue;
-        let crop = whiteCanvas(r.w, r.h);
-        crop.getContext('2d').drawImage(canvas, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
-        const f = Math.min(2.5, Math.max(1, 40 / r.med)); // 글자가 너무 작으면(약 40px 미만) 키움
-        if (f > 1) {
-          const up = whiteCanvas(crop.width * f, crop.height * f);
-          up.getContext('2d').drawImage(crop, 0, 0, up.width, up.height);
-          crop = up;
-        }
-        crop = scaledCanvas(crop, 1200);
-        const r0 = await read(crop, 0);
-        if (r0.len >= 3 && r0.conf >= 75 && r0.valid >= 0.85) return 0; // 정상 방향: 여기서 끝
-        const res = [r0, await read(crop, 180), await read(crop, 90), await read(crop, 270)];
-        res.sort((x, y) => score(y) - score(x));
-        if (score(res[0]) >= 50 && res[0].valid >= 0.7 && score(res[0]) - score(res[1]) >= 15) return res[0].a;
-      }
-      return null;
-    });
-  }
-
-  // 글자가 있는 PDF 쪽: 시계방향 보정 각도. { ang: 0|90|180|270|null, chars }
-  async function detectAngleByText(page) {
-    const vp = page.getViewport({ scale: 1 });
-    const tc = await page.getTextContent();
-    const w = { 0: 0, 90: 0, 180: 0, 270: 0 };
-    let total = 0, chars = 0, cnt = 0;
-    for (const it of tc.items) {
-      const len = (it.str || '').replace(/\s/g, '').length;
-      if (!len || !it.transform) continue;
-      chars += len;
-      const m = pdfjsLib.Util.transform(vp.transform, it.transform);
-      if (Math.hypot(m[0], m[1]) < 0.01) continue;
-      const th = Math.atan2(m[1], m[0]) * 180 / Math.PI;
-      const q = Math.round(th / 90) * 90;
-      if (Math.abs(th - q) > 20) continue;
-      const fs = Math.hypot(m[0], m[1]); // 글자 크기: 큰 글자(제목)일수록 더 큰 비중으로 투표
-      w[(360 - (((q % 360) + 360) % 360)) % 360] += len * fs * fs;
-      total += len * fs * fs;
-      cnt += len;
-    }
-    if (cnt < TEXT_MIN_CHARS) return { ang: null, chars };
-    let best = 0;
-    [90, 180, 270].forEach((a) => { if (w[a] > w[best]) best = a; });
-    return { ang: (w[best] / total >= TEXT_MIN_RATIO) ? best : null, chars };
-  }
-
-  async function osdRaw(canvas) {
-    const worker = await getOsdWorker();
-    try {
-      const { data } = await worker.detect(canvas);
-      if (!data || data.orientation_degrees == null) return null;
-      return { ang: ((Math.round(data.orientation_degrees / 90) * 90) % 360 + 360) % 360, conf: data.orientation_confidence || 0 };
-    } catch (e) { console.warn('[방향수정] OSD 실패:', e); return null; }
-  }
-  // 판별 + 검증: 판별한 각도로 돌린 그림을 다시 판별해 0도(바로 섬)가 나와야 인정한다. 실패 시 null
-  async function detectAngleByOcrVerified(canvas) {
-    try {
-      const big = await detectAngleByBigText(canvas);
-      if (big !== null) { console.log('[방향수정] 큰 글자 기준 판별:', big); return big; }
-      console.log('[방향수정] 큰 글자로 판별 못 함 -> 문자 방향 인식 사용');
-    } catch (e) { console.warn('[방향수정] 큰 글자 판별 실패, 문자 방향 인식으로 계속:', e); }
-    const r = await osdRaw(canvas);
-    if (r && r.conf >= OCR_MIN_CONFIDENCE) {
-      if (r.ang === 0) return 0;
-      const v = await osdRaw(rotatedCanvas(canvas, r.ang));
-      if (v && v.ang === 0 && v.conf >= OCR_MIN_CONFIDENCE) return r.ang;
-      return null;
-    }
-    // 첫 판별의 신뢰도가 낮으면(가로로 누운 쪽 등) 90/270/180도씩 돌려 보고,
-    // "바로 섬(0도)"을 충분한 신뢰도로 확인한 각도가 하나로 정해질 때만 인정한다.
-    const cand = [];
-    for (const a of [90, 270, 180]) {
-      const v = await osdRaw(rotatedCanvas(canvas, a));
-      if (v && v.ang === 0 && v.conf >= OCR_MIN_CONFIDENCE) cand.push({ a, conf: v.conf });
-    }
-    if (cand.length === 0) return null;
-    cand.sort((x, y) => y.conf - x.conf);
-    if (cand.length > 1 && cand[0].conf < cand[1].conf * 1.5) return null;
-    return cand[0].a;
-  }
-
-  // 한 쪽(PDF) 분석 -> { base: 썸네일(원래 방향), ang, status }
-  async function analyzePdfPage(page, opt, stats) {
-    const v0 = page.getViewport({ scale: 1 });
-    const tx = await detectAngleByText(page);
-    const render = async (side) => {
-      const vp = page.getViewport({ scale: Math.min(3, side / Math.max(v0.width, v0.height)) });
-      const c = whiteCanvas(vp.width, vp.height);
-      await page.render({ canvasContext: c.getContext('2d'), viewport: vp, background: '#ffffff' }).promise;
-      return c;
-    };
-    if (opt.manual) return { base: await render(THUMB_SIDE), ang: opt.rotation, status: 'manual' };
-    if (tx.ang !== null) return { base: await render(THUMB_SIDE), ang: tx.ang, status: tx.ang ? 'fixed' : 'ok' };
-
-    const big = await render(OCR_MAX_SIDE);
-    const base = scaledCanvas(big, THUMB_SIDE);
-    if (tx.chars === 0 && opt.skipBlank && window.__canvasIsBlank && window.__canvasIsBlank(big)) return { base, ang: 0, status: 'blank' };
-    if (stats.ocrBroken) return { base, ang: 0, status: 'uncertain' };
-    let ang = null;
-    try { ang = await detectAngleByOcrVerified(big); }
-    catch (e) { if (!window.Tesseract) stats.ocrBroken = true; console.warn('[방향수정] 스캔 쪽 분석 실패:', e); }
-    if (ang === null) return { base, ang: 0, status: 'uncertain' };
-    return { base, ang, status: ang ? 'fixed' : 'ok' };
-  }
-
-  function makeLimiter(n) {
-    let active = 0; const q = [];
-    const next = () => { if (active >= n || q.length === 0) return; active++; const { fn, res, rej } = q.shift(); fn().then(res, rej).finally(() => { active--; next(); }); };
-    return (fn) => new Promise((res, rej) => { q.push({ fn, res, rej }); next(); });
-  }
-
-  async function analyzeList(list, setText, opt0) {
-    const stats = { ocrBroken: false, failed: [] };
-    const units = [];
-    const kindOf = (it) => it.kind || window.getFileKind(it.file);
-    const limit = makeLimiter(POOL_SIZE + 1);
-    const tasks = [];
-    let queued = 0, done = 0;
-    const tick = () => setText('🧭 방향 분석 중... ' + done + ' / ' + queued + '쪽 완료');
-    const rememberBlank = (item, num, e) => {
-      if (!opt0.skipBlank || e.status === 'manual' || !window.__blankCache) return;
-      let m = window.__blankCache.get(item.file);
-      if (!m) { m = new Map(); window.__blankCache.set(item.file, m); }
-      m.set(num, e.status === 'blank');
-    };
-
-    for (let i = 0; i < list.length; i++) {
-      const item = list[i];
-      const kind = kindOf(item);
-      const name = item.file.name;
-      if (kind !== 'pdf' && kind !== 'image') { units.push({ item, kind: 'pass' }); continue; }
-      const opt = { manual: !!item.rotation, rotation: item.rotation || 0, skipBlank: opt0.skipBlank };
-
-      if (kind === 'image') {
-        const unit = { item, kind: 'image', entries: [null] };
-        units.push(unit); queued++;
-        tasks.push(limit(async () => {
-          let e;
-          try {
-            const img = await loadDrawableImage(item.file);
-            const big = scaledCanvas(img, OCR_MAX_SIDE);
-            const base = scaledCanvas(big, THUMB_SIDE);
-            if (opt.manual) e = { base, ang: opt.rotation, status: 'manual' };
-            else if (opt.skipBlank && window.__canvasIsBlank && window.__canvasIsBlank(big)) e = { base, ang: 0, status: 'blank' };
-            else if (stats.ocrBroken) e = { base, ang: 0, status: 'uncertain' };
-            else {
-              let ang = null;
-              try { ang = await detectAngleByOcrVerified(big); }
-              catch (err) { if (!window.Tesseract) stats.ocrBroken = true; }
-              e = ang === null ? { base, ang: 0, status: 'uncertain' } : { base, ang, status: ang ? 'fixed' : 'ok' };
-            }
-            e.num = 0; e.initial = e.ang; e.name = name;
-            unit.entries[0] = e;
-            rememberBlank(item, 0, e);
-          } catch (err) { stats.failed.push(name); unit.kind = 'pass'; delete unit.entries; }
-          done++; tick();
-        }));
-        continue;
-      }
-
-      let pdf;
-      try { pdf = await pdfjsLib.getDocument({ data: await item.file.arrayBuffer() }).promise; }
-      catch (err) { console.warn('[방향수정] PDF 열기 실패:', name, err); stats.failed.push(name); units.push({ item, kind: 'pass' }); continue; }
-      const nums = expandRange(item.pageRange, pdf.numPages);
-      if (nums.length === 0) { units.push({ item, kind: 'pass' }); continue; }
-      const entries = new Array(nums.length);
-      units.push({ item, kind: 'pdf', entries });
-      nums.forEach((num, k) => {
-        queued++;
-        tasks.push(limit(async () => {
-          const prRot = (item.pageRotations || {})[num] || 0;
-          const baseRot = ((item.rotation || 0) + prRot) % 360;
-          let e;
-          try {
-            const page = await pdf.getPage(num);
-            try { e = await analyzePdfPage(page, Object.assign({}, opt, { manual: baseRot !== 0, rotation: baseRot }), stats); }
-            finally { page.cleanup(); }
-          } catch (err) { console.warn('[방향수정] 쪽 분석 실패:', err); e = { base: whiteCanvas(100, 140), ang: baseRot, status: 'uncertain' }; }
-          e.num = num; e.initial = e.ang; e.name = name; e.baseRot = baseRot;
-          entries[k] = e;
-          rememberBlank(item, num, e);
-          done++; tick();
-        }));
-      });
-      tick();
-    }
-    await Promise.all(tasks);
-    return { units, stats };
-  }
-
-  const ST_LABEL = { ok: '변경 없음', fixed: '자동 보정', uncertain: '⚠ 확인 필요', edited: '직접 수정', manual: '직접 지정', blank: '빈 쪽(제외)' };
-  const ANG_TXT = { 0: '', 90: ' · 시계 90°', 180: ' · 180°', 270: ' · 반시계 90°' };
-
-  function showReview(units, stats) {
-    return new Promise((resolve) => {
-      const all = [];
-      units.forEach((u) => { if (u.entries) u.entries.forEach((e) => all.push(e)); });
-      const ov = document.createElement('div');
-      ov.className = 'orv-overlay';
-      const box = document.createElement('div');
-      box.className = 'orv-box';
-      ov.appendChild(box);
-      box.innerHTML =
-        '<div class="orv-head"><div class="orv-title">🧭 방향 확인 — 보정 후 모양입니다</div>' +
-        '<div class="orv-sub">각 쪽이 <b>바로 선 모양</b>인지 확인하세요. 틀린 쪽은 ↺(반시계 90°) · ↻(시계 90°) · ⟳180 버튼으로 고친 뒤 "이대로 병합"을 누르세요.</div>' +
-        '<div class="orv-bar"><span id="orvSummary"></span><label><input type="checkbox" id="orvOnlyWarn"> ⚠ 확인 필요한 쪽만 보기</label></div></div>' +
-        '<div class="orv-grid" id="orvGrid"></div>' +
-        '<div class="orv-foot"><button type="button" id="orvCancel">취소</button><button type="button" class="orv-ok" id="orvOk">이대로 병합</button></div>';
-      document.body.appendChild(ov);
-      const grid = box.querySelector('#orvGrid');
-      const summary = box.querySelector('#orvSummary');
-      const onlyWarn = box.querySelector('#orvOnlyWarn');
-
-      function statusOf(e) {
-        if (e.status === 'blank') return 'blank';
-        if (e.ang !== e.initial) return 'edited';
-        return e.status;
-      }
-      function updateSummary() {
-        const n = all.length;
-        const fixed = all.filter((e) => e.ang !== 0 && e.status !== 'blank').length;
-        const warn = all.filter((e) => e.status === 'uncertain' && e.ang === e.initial).length;
-        summary.textContent = '총 ' + n + '쪽 · 방향을 돌린 쪽 ' + fixed + ' · 확인 필요 ' + warn + (stats.ocrBroken ? ' · (문자 인식 도구를 불러오지 못해 스캔본은 분석하지 못했습니다)' : '');
-      }
-      function paint(card, e) {
-        const st = statusOf(e);
-        card.className = 'orv-card st-' + st;
-        card.style.display = (onlyWarn.checked && st !== 'uncertain') ? 'none' : '';
-        const th = card.querySelector('.orv-thumb');
-        th.innerHTML = '';
-        th.appendChild(rotatedCanvas(e.base, e.ang));
-        card.querySelector('.orv-badge').textContent = ST_LABEL[st] + (st === 'blank' ? '' : ANG_TXT[e.ang]);
-      }
-      const cards = [];
-      all.forEach((e) => {
-        const card = document.createElement('div');
-        card.innerHTML = '<div class="orv-thumb"></div><div class="orv-name"></div><span class="orv-badge"></span>' +
-          (e.status === 'blank' ? '' : '<div class="orv-btns"><button type="button" data-a="270" title="반시계 90°">↺</button><button type="button" data-a="90" title="시계 90°">↻</button><button type="button" data-a="180" title="180° 뒤집기">⟳180</button><button type="button" data-a="reset" title="처음 값으로">⟲</button></div>');
-        card.querySelector('.orv-name').textContent = e.name + (e.num ? '  ' + e.num + '쪽' : '');
-        card.querySelector('.orv-name').title = e.name;
-        card.addEventListener('click', (ev) => {
-          const b = ev.target.closest('button[data-a]');
-          if (!b) return;
-          if (b.dataset.a === 'reset') e.ang = e.initial;
-          else e.ang = (e.ang + parseInt(b.dataset.a, 10)) % 360;
-          paint(card, e); updateSummary();
-        });
-        grid.appendChild(card); cards.push(card);
-        paint(card, e);
-      });
-      onlyWarn.addEventListener('change', () => cards.forEach((c, i) => paint(c, all[i])));
-      updateSummary();
-
-      const finish = (val) => { document.removeEventListener('keydown', onKey); ov.remove(); resolve(val); };
-      const onKey = (ev) => { if (ev.key === 'Escape') finish(false); };
-      document.addEventListener('keydown', onKey);
-      box.querySelector('#orvCancel').onclick = () => finish(false);
-      box.querySelector('#orvOk').onclick = () => finish(true);
-    });
-  }
-
-  function buildMergeList(units) {
-    const out = [];
-    let changed = 0;
-    units.forEach((u) => {
-      if (u.kind === 'pass') { out.push(u.item); return; }
-      if (u.kind === 'image') {
-        const e = u.entries[0];
-        if (e.ang !== (u.item.rotation || 0)) changed++;
-        out.push(e.ang === (u.item.rotation || 0) ? u.item : Object.assign({}, u.item, { rotation: e.ang }));
-        return;
-      }
-      const base = u.item.rotation || 0;
-      u.entries.forEach((e) => { if (e.ang !== e.baseRot) changed++; });
-      const hasPr = !!(u.item.pageRotations && Object.keys(u.item.pageRotations).length);
-      if (!hasPr && u.entries.every((e) => e.ang === base)) { out.push(u.item); return; }
-      const groups = [];
-      u.entries.forEach((e) => {
-        const last = groups[groups.length - 1];
-        if (last && last.ang === e.ang) last.pages.push(e.num);
-        else groups.push({ ang: e.ang, pages: [e.num] });
-      });
-      groups.forEach((g) => out.push(Object.assign({}, u.item, { pageRange: numsToRange(g.pages), rotation: g.ang, pageRotations: undefined })));
-    });
-    return { list: out, changed };
-  }
-
-  async function mergeFilesAutoOrient() {
-    const statusDiv = document.getElementById('status');
-    if (fileList.length === 0) { alert('파일을 1개 이상 선택해 주세요.'); return; }
-    const ids = ['merge-btn', 'img-high-btn', 'img-low-btn', 'compress-btn', 'split-btn', 'orient-btn'];
-    const setButtons = (disabled) => ids.forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = disabled; });
-    const setText = (t) => { statusDiv.innerText = t; statusDiv.style.color = '#2563eb'; };
-    const chk = document.getElementById('skipBlankChk');
-    const realList = fileList;
-
-    setButtons(true);
-    let res;
-    try {
-      res = await analyzeList(realList, setText, { skipBlank: !!(chk && chk.checked) });
-    } catch (err) {
-      console.error('방향 분석 오류:', err);
-      statusDiv.innerText = '❌ 방향 분석 중 오류가 발생했습니다: ' + (err && err.message ? err.message : err);
-      statusDiv.style.color = '#ef4444';
-      setButtons(false);
-      return;
-    }
-    setButtons(false);
-
-    const hasPages = res.units.some((u) => u.entries);
-    let ok = true;
-    if (hasPages) {
-      setText('🧭 방향 분석이 끝났습니다. 확인 화면에서 결과를 확인해 주세요.');
-      ok = await showReview(res.units, res.stats);
-    }
-    if (!ok) { statusDiv.innerText = '병합을 취소했습니다.'; statusDiv.style.color = '#64748b'; return; }
-
-    const built = buildMergeList(res.units);
-    fileList = built.list;
-    window.__orientRunning = true;
-    try {
-      await window.mergeFiles();
-    } finally {
-      fileList = realList;
-      window.__orientRunning = false;
-    }
-    if (!/^✅/.test(statusDiv.innerText)) return;
-
-    const notes = [];
-    if (window.__blankRemovedCount) notes.push('빈 페이지 ' + window.__blankRemovedCount + '쪽 제외');
-    if (res.stats.failed.length) notes.push('분석하지 못한 파일 ' + res.stats.failed.length + '개는 그대로 둠');
-    statusDiv.innerText = '✅ 병합 완료! 방향을 바꾼 쪽: ' + built.changed + '개' + (notes.length ? ' / ' + notes.join(' / ') : '');
-  }
-  window.mergeFilesAutoOrient = mergeFilesAutoOrient;
-})();
-</script>
 
 <!-- ============================================================
      빈 페이지 제외 (기본 체크)
@@ -5118,7 +4485,7 @@ async function splitPdfByPage() {
       window.__blankRemovedCount = 0;
       if (!chk || !chk.checked || fileList.length === 0) return original.apply(this, arguments);
       const statusDiv = document.getElementById('status');
-      const ids = ['merge-btn', 'img-high-btn', 'img-low-btn', 'compress-btn', 'split-btn', 'orient-btn'];
+      const ids = ['merge-btn', 'img-high-btn', 'img-low-btn', 'compress-btn', 'split-btn'];
       const setBtn = (d) => ids.forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = d; });
       setBtn(true);
       let res;
@@ -5138,7 +4505,7 @@ async function splitPdfByPage() {
       const realList = fileList;
       fileList = res.list;
       try { await original.apply(this, arguments); } finally { fileList = realList; }
-      if (res.removed > 0 && /^✅/.test(statusDiv.innerText) && !window.__orientRunning) {
+      if (res.removed > 0 && /^✅/.test(statusDiv.innerText)) {
         statusDiv.innerText += ' (빈 페이지 ' + res.removed + '쪽 제외)';
       }
     };
