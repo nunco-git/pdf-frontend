@@ -1140,7 +1140,7 @@
           <button class="btn-secondary" id="img-low-btn" onclick="exportAsImages('low')" disabled>🖼️ 이미지 변환 (저화질)</button>
         </div>
         <div class="compress-note">최대 압축 병합: 모든 페이지를 저해상도 이미지로 다시 찍어 압축합니다 — 글자를 선택·검색할 수 없게 됩니다.</div>
-        <div class="compress-note" style="color:#4338ca;">방향 수정하여 병합: 글자 방향(일반 PDF) 또는 문자 인식(스캔본·이미지)으로 뒤집히거나 옆으로 누운 쪽을 찾아 바로잡아 병합합니다. 직접 회전을 지정한 파일은 그대로 두며, 스캔본 분석은 처음 한 번 인식 데이터를 내려받느라 시간이 걸릴 수 있습니다(파일 내용은 외부로 전송되지 않음).</div>
+        <div class="compress-note" style="color:#4338ca;">방향 수정하여 병합: 글자 방향(일반 PDF)·문자 인식(스캔본·이미지)으로 방향을 찾은 뒤, <b>확인 화면에서 쪽별 결과를 보고 직접 고쳐서</b> 병합합니다. 스캔본 분석은 처음 한 번 인식 데이터를 내려받느라 시간이 걸릴 수 있습니다(파일 내용은 외부로 전송되지 않음).</div>
         <div class="compress-note" style="color:#7c3aed;">HWPX·엑셀·워드(근사변환 표시 파일): 화면 모양을 이미지로 바꿔 병합하므로 글자 선택·검색이 안 되고 원본과 줄바꿈·쪽 수가 다를 수 있습니다. 정확한 문서는 PDF로 저장해서 올려주세요.</div>
       </div>
       <div id="status"></div>
@@ -4301,21 +4301,57 @@ async function splitPdfByPage() {
 })();
 </script>
 <!-- ============================================================
-     방향 수정하여 병합
-     - 일반 PDF: 쪽 안의 글자가 놓인 방향(텍스트 행렬)을 읽어 뒤집힘/누움을 판별한다.
-     - 글자가 없는 스캔본 PDF·이미지: Tesseract OSD(문자 방향 인식)로 판별한다.
-       (처음 사용할 때만 인식 라이브러리/방향 데이터를 CDN에서 내려받는다. 파일 내용은 외부로 전송되지 않음)
-     - 판별된 각도를 쪽(또는 연속된 쪽 묶음)별 "회전"으로 지정한 임시 목록을 만들어,
-       기존 mergeFiles()를 그대로 실행한다. 사용자가 직접 회전을 지정한 파일은 건드리지 않는다.
+     방향 수정하여 병합 (확인 화면 포함)
+     1) 분석: PDF 쪽/이미지마다 방향을 판별한다.
+        - 글자가 있는 PDF 쪽: 글자 진행 방향(텍스트 행렬)로 판별
+        - 글자가 없는 스캔 쪽·이미지: Tesseract OSD로 판별하고, 판별한 각도로 돌려서 한 번 더 검증한다.
+          (검증에 실패하거나 신뢰도가 낮으면 "확인 필요"로 표시하고 건드리지 않는다)
+     2) 확인 화면: 쪽별 썸네일(보정 후 모양)을 보여주고, 틀린 쪽은 ↺ ↻ 180° 버튼으로 직접 고친다.
+     3) "이대로 병합": 최종 각도를 쪽(또는 연속된 쪽 묶음)별 "회전"으로 지정한 임시 목록으로 기존 mergeFiles()를 실행한다.
+     모든 처리는 브라우저 안에서만 이뤄진다(인식 도구/방향 데이터만 처음에 CDN에서 내려받음).
      ============================================================ -->
+<style>
+  .orv-overlay { position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 100001; display: flex; align-items: center; justify-content: center; padding: 14px; }
+  .orv-box { background: #fff; border-radius: 14px; width: min(1400px, 96vw); height: min(900px, 92vh); display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,0.3); overflow: hidden; user-select: none; }
+  .orv-head { padding: 14px 18px 10px; border-bottom: 1px solid #e2e8f0; }
+  .orv-title { font-size: 18px; font-weight: 800; color: #1e293b; }
+  .orv-sub { font-size: 13px; color: #64748b; margin-top: 4px; line-height: 1.5; }
+  .orv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; font-size: 13px; font-weight: 700; color: #334155; }
+  .orv-bar label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .orv-grid { flex: 1; overflow: auto; padding: 14px 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; align-content: start; background: #f8fafc; }
+  .orv-card { background: #fff; border: 2px solid #e2e8f0; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .orv-card.st-fixed { border-color: #86efac; }
+  .orv-card.st-uncertain { border-color: #f59e0b; background: #fffbeb; }
+  .orv-card.st-edited { border-color: #60a5fa; }
+  .orv-card.st-blank { opacity: 0.45; }
+  .orv-thumb { height: 190px; display: flex; align-items: center; justify-content: center; background: #f1f5f9; border-radius: 6px; overflow: hidden; }
+  .orv-thumb canvas { max-width: 100%; max-height: 100%; width: auto; height: auto; box-shadow: 0 1px 4px rgba(0,0,0,0.2); background: #fff; }
+  .orv-name { font-size: 12px; color: #475569; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .orv-badge { font-size: 12px; font-weight: 800; border-radius: 10px; padding: 2px 8px; align-self: flex-start; }
+  .st-ok .orv-badge { background: #f1f5f9; color: #64748b; }
+  .st-fixed .orv-badge { background: #dcfce7; color: #166534; }
+  .st-uncertain .orv-badge { background: #fef3c7; color: #b45309; }
+  .st-edited .orv-badge { background: #dbeafe; color: #1d4ed8; }
+  .st-manual .orv-badge { background: #ede9fe; color: #6d28d9; }
+  .st-blank .orv-badge { background: #f1f5f9; color: #94a3b8; }
+  .orv-btns { display: flex; gap: 4px; }
+  .orv-btns button { flex: 1; border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 4px 0; font-size: 13px; font-weight: 700; cursor: pointer; color: #334155; }
+  .orv-btns button:hover { background: #eff6ff; border-color: #93c5fd; }
+  .orv-foot { padding: 12px 18px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 10px; }
+  .orv-foot button { padding: 10px 22px; border-radius: 8px; font-size: 15px; font-weight: 800; cursor: pointer; border: 1.5px solid #cbd5e1; background: #fff; color: #475569; }
+  .orv-foot .orv-ok { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .orv-foot .orv-ok:hover { background: #1d4ed8; }
+  @media (max-width: 640px) { .orv-grid { grid-template-columns: repeat(2, 1fr); } .orv-thumb { height: 150px; } }
+</style>
 <script>
 (function () {
   const TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   const TESS_SRI = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
-  const OCR_MIN_CONFIDENCE = 2.5;   // OSD 방향 신뢰도 최소값 (낮으면 판별 포기 = 그대로 둠)
-  const TEXT_MIN_CHARS = 8;         // 글자 방향으로 판단하기 위한 최소 글자 수
-  const TEXT_MIN_RATIO = 0.6;       // 같은 방향 글자 비율 최소값
-  const OCR_MAX_SIDE = 1800;        // OCR용으로 축소할 긴 변 길이(px)
+  const OCR_MIN_CONFIDENCE = 2.5;
+  const TEXT_MIN_CHARS = 8;
+  const TEXT_MIN_RATIO = 0.6;
+  const OCR_MAX_SIDE = 1800;
+  const THUMB_SIDE = 260;
 
   let osdWorkerPromise = null;
 
@@ -4323,15 +4359,12 @@ async function splitPdfByPage() {
     if (window.Tesseract) return Promise.resolve();
     return new Promise((resolve, reject) => {
       const sc = document.createElement('script');
-      sc.src = TESS_URL;
-      sc.integrity = TESS_SRI;
-      sc.crossOrigin = 'anonymous';
+      sc.src = TESS_URL; sc.integrity = TESS_SRI; sc.crossOrigin = 'anonymous';
       sc.onload = () => resolve();
       sc.onerror = () => reject(new Error('문자 인식 라이브러리를 불러오지 못했습니다.'));
       document.head.appendChild(sc);
     });
   }
-
   function getOsdWorker() {
     if (!osdWorkerPromise) {
       osdWorkerPromise = (async () => {
@@ -4357,10 +4390,8 @@ async function splitPdfByPage() {
     });
     return out;
   }
-
   function numsToRange(nums) {
-    const parts = [];
-    let s = nums[0], prev = nums[0];
+    const parts = []; let s = nums[0], prev = nums[0];
     for (let k = 1; k <= nums.length; k++) {
       const n = nums[k];
       if (n === prev + 1) { prev = n; continue; }
@@ -4370,150 +4401,260 @@ async function splitPdfByPage() {
     return parts.join(',');
   }
 
-  // 글자가 있는 PDF 쪽: 글자 진행 방향으로 "시계방향으로 몇 도 돌려야 바로 서는지"를 구한다. 판단 불가면 null.
+  function whiteCanvas(w, h) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+  function scaledCanvas(src, maxSide) {
+    const s = Math.min(1, maxSide / Math.max(src.width, src.height));
+    const c = whiteCanvas(src.width * s, src.height * s);
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    return c;
+  }
+  // 시계방향 ang도 돌린 새 캔버스
+  function rotatedCanvas(src, ang) {
+    ang = ((ang % 360) + 360) % 360;
+    if (ang === 0) return src;
+    const swap = ang === 90 || ang === 270;
+    const c = whiteCanvas(swap ? src.height : src.width, swap ? src.width : src.height);
+    const ctx = c.getContext('2d');
+    ctx.translate(c.width / 2, c.height / 2);
+    ctx.rotate(ang * Math.PI / 180);
+    ctx.drawImage(src, -src.width / 2, -src.height / 2);
+    return c;
+  }
+
+  // 글자가 있는 PDF 쪽: 시계방향 보정 각도. { ang: 0|90|180|270|null, chars }
   async function detectAngleByText(page) {
-    const vp = page.getViewport({ scale: 1 }); // 쪽 자체의 /Rotate까지 반영된 "화면에 보이는 모양" 기준
+    const vp = page.getViewport({ scale: 1 });
     const tc = await page.getTextContent();
     const w = { 0: 0, 90: 0, 180: 0, 270: 0 };
-    let total = 0;
+    let total = 0, chars = 0;
     for (const it of tc.items) {
       const len = (it.str || '').replace(/\s/g, '').length;
       if (!len || !it.transform) continue;
+      chars += len;
       const m = pdfjsLib.Util.transform(vp.transform, it.transform);
       if (Math.hypot(m[0], m[1]) < 0.01) continue;
-      const th = Math.atan2(m[1], m[0]) * 180 / Math.PI; // 화면(y 아래쪽) 기준 글자 진행 방향
+      const th = Math.atan2(m[1], m[0]) * 180 / Math.PI;
       const q = Math.round(th / 90) * 90;
-      if (Math.abs(th - q) > 20) continue;               // 비스듬한 글자는 투표에서 제외
-      const corr = (360 - (((q % 360) + 360) % 360)) % 360;
-      w[corr] += len;
+      if (Math.abs(th - q) > 20) continue;
+      w[(360 - (((q % 360) + 360) % 360)) % 360] += len;
       total += len;
     }
-    if (total < TEXT_MIN_CHARS) return null;
+    if (total < TEXT_MIN_CHARS) return { ang: null, chars };
     let best = 0;
     [90, 180, 270].forEach((a) => { if (w[a] > w[best]) best = a; });
-    return (w[best] / total >= TEXT_MIN_RATIO) ? best : null;
+    return { ang: (w[best] / total >= TEXT_MIN_RATIO) ? best : null, chars };
   }
 
-  // 캔버스를 문자 인식(OSD)으로 판별: 시계방향 보정 각도(0/90/180/270), 판단 불가면 null
-  async function detectAngleByOcr(canvas) {
+  async function osdRaw(canvas) {
     const worker = await getOsdWorker();
     try {
       const { data } = await worker.detect(canvas);
       if (!data || data.orientation_degrees == null) return null;
-      if (!(data.orientation_confidence >= OCR_MIN_CONFIDENCE)) return null;
-      return ((Math.round(data.orientation_degrees / 90) * 90) % 360 + 360) % 360;
-    } catch (e) {
-      console.warn('[방향수정] OSD 실패:', e);
+      return { ang: ((Math.round(data.orientation_degrees / 90) * 90) % 360 + 360) % 360, conf: data.orientation_confidence || 0 };
+    } catch (e) { console.warn('[방향수정] OSD 실패:', e); return null; }
+  }
+  // 판별 + 검증: 판별한 각도로 돌린 그림을 다시 판별해 0도(바로 섬)가 나와야 인정한다. 실패 시 null
+  async function detectAngleByOcrVerified(canvas) {
+    const r = await osdRaw(canvas);
+    if (r && r.conf >= OCR_MIN_CONFIDENCE) {
+      if (r.ang === 0) return 0;
+      const v = await osdRaw(rotatedCanvas(canvas, r.ang));
+      if (v && v.ang === 0 && v.conf >= OCR_MIN_CONFIDENCE) return r.ang;
       return null;
     }
-  }
-
-  function drawToOcrCanvas(source, w, h) {
-    const scale = Math.min(1, OCR_MAX_SIDE / Math.max(w, h));
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(w * scale));
-    c.height = Math.max(1, Math.round(h * scale));
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.drawImage(source, 0, 0, c.width, c.height);
-    return c;
-  }
-
-  async function detectPdfPage(page, stats) {
-    let ang = await detectAngleByText(page);
-    if (ang !== null) return ang;
-    if (stats.ocrBroken) { stats.undetermined++; return 0; }
-    try {
-      const vp0 = page.getViewport({ scale: 1 });
-      const scale = Math.min(2, OCR_MAX_SIDE / Math.max(vp0.width, vp0.height));
-      const vp = page.getViewport({ scale });
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(vp.width));
-      canvas.height = Math.max(1, Math.round(vp.height));
-      await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp, background: '#ffffff' }).promise;
-      ang = await detectAngleByOcr(canvas);
-    } catch (e) {
-      if (!window.Tesseract || /불러오지|Tesseract|worker/i.test(String(e && e.message))) stats.ocrBroken = true;
-      console.warn('[방향수정] 스캔 쪽 분석 실패:', e);
-      ang = null;
+    // 첫 판별의 신뢰도가 낮으면(가로로 누운 쪽 등) 90/270/180도씩 돌려 보고,
+    // "바로 섬(0도)"을 충분한 신뢰도로 확인한 각도가 하나로 정해질 때만 인정한다.
+    const cand = [];
+    for (const a of [90, 270, 180]) {
+      const v = await osdRaw(rotatedCanvas(canvas, a));
+      if (v && v.ang === 0 && v.conf >= OCR_MIN_CONFIDENCE) cand.push({ a, conf: v.conf });
     }
-    if (ang === null) { stats.undetermined++; return 0; }
-    stats.ocrUsed++;
-    return ang;
+    if (cand.length === 0) return null;
+    cand.sort((x, y) => y.conf - x.conf);
+    if (cand.length > 1 && cand[0].conf < cand[1].conf * 1.5) return null;
+    return cand[0].a;
   }
 
-  async function buildOrientedList(list, setText, stats) {
-    const out = [];
+  // 한 쪽(PDF) 분석 -> { base: 썸네일(원래 방향), ang, status }
+  async function analyzePdfPage(page, opt, stats) {
+    const v0 = page.getViewport({ scale: 1 });
+    const tx = await detectAngleByText(page);
+    const render = async (side) => {
+      const vp = page.getViewport({ scale: Math.min(3, side / Math.max(v0.width, v0.height)) });
+      const c = whiteCanvas(vp.width, vp.height);
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp, background: '#ffffff' }).promise;
+      return c;
+    };
+    if (opt.manual) return { base: await render(THUMB_SIDE), ang: opt.rotation, status: 'manual' };
+    if (tx.ang !== null) return { base: await render(THUMB_SIDE), ang: tx.ang, status: tx.ang ? 'fixed' : 'ok' };
+
+    const big = await render(OCR_MAX_SIDE);
+    const base = scaledCanvas(big, THUMB_SIDE);
+    if (tx.chars === 0 && opt.skipBlank && window.__canvasIsBlank && window.__canvasIsBlank(big)) return { base, ang: 0, status: 'blank' };
+    if (stats.ocrBroken) return { base, ang: 0, status: 'uncertain' };
+    let ang = null;
+    try { ang = await detectAngleByOcrVerified(big); }
+    catch (e) { if (!window.Tesseract) stats.ocrBroken = true; console.warn('[방향수정] 스캔 쪽 분석 실패:', e); }
+    if (ang === null) return { base, ang: 0, status: 'uncertain' };
+    return { base, ang, status: ang ? 'fixed' : 'ok' };
+  }
+
+  async function analyzeList(list, setText, opt0) {
+    const stats = { ocrBroken: false, failed: [] };
+    const units = [];
     const kindOf = (it) => it.kind || window.getFileKind(it.file);
     for (let i = 0; i < list.length; i++) {
       const item = list[i];
       const kind = kindOf(item);
       const name = item.file.name;
       const label = '(' + (i + 1) + '/' + list.length + ') ' + name;
-
-      if ((kind !== 'pdf' && kind !== 'image') || item.rotation) {
-        if (item.rotation && (kind === 'pdf' || kind === 'image')) stats.manual++;
-        out.push(item);
-        continue;
-      }
+      if (kind !== 'pdf' && kind !== 'image') { units.push({ item, kind: 'pass' }); continue; }
+      const opt = { manual: !!item.rotation, rotation: item.rotation || 0, skipBlank: opt0.skipBlank };
 
       if (kind === 'image') {
         setText('🧭 방향 분석 중... ' + label);
         await new Promise((r) => setTimeout(r, 10));
-        let ang = 0;
-        if (!stats.ocrBroken) {
-          try {
-            const img = await loadDrawableImage(item.file);
-            const c = drawToOcrCanvas(img, img.width, img.height);
-            const a = await detectAngleByOcr(c);
-            if (a === null) stats.undetermined++; else { ang = a; stats.ocrUsed++; }
-          } catch (e) {
-            if (!window.Tesseract) stats.ocrBroken = true;
-            console.warn('[방향수정] 이미지 분석 실패:', e);
-            stats.undetermined++;
-          }
-        } else {
-          stats.undetermined++;
+        let img;
+        try { img = await loadDrawableImage(item.file); }
+        catch (e) { stats.failed.push(name); units.push({ item, kind: 'pass' }); continue; }
+        const big = scaledCanvas(img, OCR_MAX_SIDE);
+        const base = scaledCanvas(big, THUMB_SIDE);
+        let e;
+        if (opt.manual) e = { base, ang: opt.rotation, status: 'manual' };
+        else if (opt.skipBlank && window.__canvasIsBlank && window.__canvasIsBlank(big)) e = { base, ang: 0, status: 'blank' };
+        else if (stats.ocrBroken) e = { base, ang: 0, status: 'uncertain' };
+        else {
+          let ang = null;
+          try { ang = await detectAngleByOcrVerified(big); }
+          catch (err) { if (!window.Tesseract) stats.ocrBroken = true; }
+          e = ang === null ? { base, ang: 0, status: 'uncertain' } : { base, ang, status: ang ? 'fixed' : 'ok' };
         }
-        if (ang) stats.fixed.push({ name, page: 0, ang });
-        out.push(ang ? Object.assign({}, item, { rotation: ang }) : item);
+        e.num = 0; e.initial = e.ang; e.name = name;
+        units.push({ item, kind: 'image', entries: [e] });
         continue;
       }
 
-      // PDF
       let pdf;
-      try {
-        pdf = await pdfjsLib.getDocument({ data: (await item.file.arrayBuffer()) }).promise;
-      } catch (e) {
-        console.warn('[방향수정] PDF 열기 실패, 원본 그대로 사용:', name, e);
-        stats.failed.push(name);
-        out.push(item);
-        continue;
-      }
+      try { pdf = await pdfjsLib.getDocument({ data: await item.file.arrayBuffer() }).promise; }
+      catch (err) { console.warn('[방향수정] PDF 열기 실패:', name, err); stats.failed.push(name); units.push({ item, kind: 'pass' }); continue; }
       const nums = expandRange(item.pageRange, pdf.numPages);
-      if (nums.length === 0) { out.push(item); continue; }
-
-      const groups = [];
+      if (nums.length === 0) { units.push({ item, kind: 'pass' }); continue; }
+      const entries = [];
       for (let k = 0; k < nums.length; k++) {
         setText('🧭 방향 분석 중... ' + label + ' - ' + nums[k] + '쪽 (' + (k + 1) + '/' + nums.length + ')');
         const page = await pdf.getPage(nums[k]);
-        const ang = await detectPdfPage(page, stats);
+        let e;
+        try { e = await analyzePdfPage(page, opt, stats); }
+        catch (err) { console.warn('[방향수정] 쪽 분석 실패:', err); e = { base: whiteCanvas(100, 140), ang: opt.rotation, status: 'uncertain' }; }
         page.cleanup();
-        if (ang) stats.fixed.push({ name, page: nums[k], ang });
-        const last = groups[groups.length - 1];
-        if (last && last.ang === ang) last.pages.push(nums[k]);
-        else groups.push({ ang, pages: [nums[k]] });
+        e.num = nums[k]; e.initial = e.ang; e.name = name;
+        entries.push(e);
       }
-      if (groups.length === 1 && groups[0].ang === 0) { out.push(item); continue; }
-      groups.forEach((g) => {
-        out.push(Object.assign({}, item, { pageRange: numsToRange(g.pages), rotation: g.ang }));
-      });
+      units.push({ item, kind: 'pdf', entries });
     }
-    return out;
+    return { units, stats };
   }
 
-  const ANG_LABEL = { 90: '시계방향 90° 돌림', 180: '뒤집힘(180°)', 270: '반시계방향 90° 돌림' };
+  const ST_LABEL = { ok: '변경 없음', fixed: '자동 보정', uncertain: '⚠ 확인 필요', edited: '직접 수정', manual: '직접 지정', blank: '빈 쪽(제외)' };
+  const ANG_TXT = { 0: '', 90: ' · 시계 90°', 180: ' · 180°', 270: ' · 반시계 90°' };
+
+  function showReview(units, stats) {
+    return new Promise((resolve) => {
+      const all = [];
+      units.forEach((u) => { if (u.entries) u.entries.forEach((e) => all.push(e)); });
+      const ov = document.createElement('div');
+      ov.className = 'orv-overlay';
+      const box = document.createElement('div');
+      box.className = 'orv-box';
+      ov.appendChild(box);
+      box.innerHTML =
+        '<div class="orv-head"><div class="orv-title">🧭 방향 확인 — 보정 후 모양입니다</div>' +
+        '<div class="orv-sub">각 쪽이 <b>바로 선 모양</b>인지 확인하세요. 틀린 쪽은 ↺(반시계 90°) · ↻(시계 90°) · ⟳180 버튼으로 고친 뒤 "이대로 병합"을 누르세요.</div>' +
+        '<div class="orv-bar"><span id="orvSummary"></span><label><input type="checkbox" id="orvOnlyWarn"> ⚠ 확인 필요한 쪽만 보기</label></div></div>' +
+        '<div class="orv-grid" id="orvGrid"></div>' +
+        '<div class="orv-foot"><button type="button" id="orvCancel">취소</button><button type="button" class="orv-ok" id="orvOk">이대로 병합</button></div>';
+      document.body.appendChild(ov);
+      const grid = box.querySelector('#orvGrid');
+      const summary = box.querySelector('#orvSummary');
+      const onlyWarn = box.querySelector('#orvOnlyWarn');
+
+      function statusOf(e) {
+        if (e.status === 'blank') return 'blank';
+        if (e.ang !== e.initial) return 'edited';
+        return e.status;
+      }
+      function updateSummary() {
+        const n = all.length;
+        const fixed = all.filter((e) => e.ang !== 0 && e.status !== 'blank').length;
+        const warn = all.filter((e) => e.status === 'uncertain' && e.ang === e.initial).length;
+        summary.textContent = '총 ' + n + '쪽 · 방향을 돌린 쪽 ' + fixed + ' · 확인 필요 ' + warn + (stats.ocrBroken ? ' · (문자 인식 도구를 불러오지 못해 스캔본은 분석하지 못했습니다)' : '');
+      }
+      function paint(card, e) {
+        const st = statusOf(e);
+        card.className = 'orv-card st-' + st;
+        card.style.display = (onlyWarn.checked && st !== 'uncertain') ? 'none' : '';
+        const th = card.querySelector('.orv-thumb');
+        th.innerHTML = '';
+        th.appendChild(rotatedCanvas(e.base, e.ang));
+        card.querySelector('.orv-badge').textContent = ST_LABEL[st] + (st === 'blank' ? '' : ANG_TXT[e.ang]);
+      }
+      const cards = [];
+      all.forEach((e) => {
+        const card = document.createElement('div');
+        card.innerHTML = '<div class="orv-thumb"></div><div class="orv-name"></div><span class="orv-badge"></span>' +
+          (e.status === 'blank' ? '' : '<div class="orv-btns"><button type="button" data-a="270" title="반시계 90°">↺</button><button type="button" data-a="90" title="시계 90°">↻</button><button type="button" data-a="180" title="180° 뒤집기">⟳180</button><button type="button" data-a="reset" title="처음 값으로">⟲</button></div>');
+        card.querySelector('.orv-name').textContent = e.name + (e.num ? '  ' + e.num + '쪽' : '');
+        card.querySelector('.orv-name').title = e.name;
+        card.addEventListener('click', (ev) => {
+          const b = ev.target.closest('button[data-a]');
+          if (!b) return;
+          if (b.dataset.a === 'reset') e.ang = e.initial;
+          else e.ang = (e.ang + parseInt(b.dataset.a, 10)) % 360;
+          paint(card, e); updateSummary();
+        });
+        grid.appendChild(card); cards.push(card);
+        paint(card, e);
+      });
+      onlyWarn.addEventListener('change', () => cards.forEach((c, i) => paint(c, all[i])));
+      updateSummary();
+
+      const finish = (val) => { document.removeEventListener('keydown', onKey); ov.remove(); resolve(val); };
+      const onKey = (ev) => { if (ev.key === 'Escape') finish(false); };
+      document.addEventListener('keydown', onKey);
+      box.querySelector('#orvCancel').onclick = () => finish(false);
+      box.querySelector('#orvOk').onclick = () => finish(true);
+    });
+  }
+
+  function buildMergeList(units) {
+    const out = [];
+    let changed = 0;
+    units.forEach((u) => {
+      if (u.kind === 'pass') { out.push(u.item); return; }
+      if (u.kind === 'image') {
+        const e = u.entries[0];
+        if (e.ang !== (u.item.rotation || 0)) changed++;
+        out.push(e.ang === (u.item.rotation || 0) ? u.item : Object.assign({}, u.item, { rotation: e.ang }));
+        return;
+      }
+      const base = u.item.rotation || 0;
+      u.entries.forEach((e) => { if (e.ang !== base) changed++; });
+      if (u.entries.every((e) => e.ang === base)) { out.push(u.item); return; }
+      const groups = [];
+      u.entries.forEach((e) => {
+        const last = groups[groups.length - 1];
+        if (last && last.ang === e.ang) last.pages.push(e.num);
+        else groups.push({ ang: e.ang, pages: [e.num] });
+      });
+      groups.forEach((g) => out.push(Object.assign({}, u.item, { pageRange: numsToRange(g.pages), rotation: g.ang })));
+    });
+    return { list: out, changed };
+  }
 
   async function mergeFilesAutoOrient() {
     const statusDiv = document.getElementById('status');
@@ -4521,13 +4662,13 @@ async function splitPdfByPage() {
     const ids = ['merge-btn', 'img-high-btn', 'img-low-btn', 'compress-btn', 'split-btn', 'orient-btn'];
     const setButtons = (disabled) => ids.forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = disabled; });
     const setText = (t) => { statusDiv.innerText = t; statusDiv.style.color = '#2563eb'; };
-
-    const stats = { fixed: [], manual: 0, undetermined: 0, ocrUsed: 0, ocrBroken: false, failed: [] };
+    const chk = document.getElementById('skipBlankChk');
     const realList = fileList;
-    let oriented;
+
     setButtons(true);
+    let res;
     try {
-      oriented = await buildOrientedList(realList, setText, stats);
+      res = await analyzeList(realList, setText, { skipBlank: !!(chk && chk.checked) });
     } catch (err) {
       console.error('방향 분석 오류:', err);
       statusDiv.innerText = '❌ 방향 분석 중 오류가 발생했습니다: ' + (err && err.message ? err.message : err);
@@ -4537,7 +4678,16 @@ async function splitPdfByPage() {
     }
     setButtons(false);
 
-    fileList = oriented;
+    const hasPages = res.units.some((u) => u.entries);
+    let ok = true;
+    if (hasPages) {
+      setText('🧭 방향 분석이 끝났습니다. 확인 화면에서 결과를 확인해 주세요.');
+      ok = await showReview(res.units, res.stats);
+    }
+    if (!ok) { statusDiv.innerText = '병합을 취소했습니다.'; statusDiv.style.color = '#64748b'; return; }
+
+    const built = buildMergeList(res.units);
+    fileList = built.list;
     window.__orientRunning = true;
     try {
       await window.mergeFiles();
@@ -4545,24 +4695,12 @@ async function splitPdfByPage() {
       fileList = realList;
       window.__orientRunning = false;
     }
+    if (!/^✅/.test(statusDiv.innerText)) return;
 
-    if (!/^✅/.test(statusDiv.innerText)) return; // 병합 실패 메시지는 그대로 둔다
-
-    let msg;
-    if (stats.fixed.length === 0) {
-      msg = '✅ 병합 완료! 방향을 바로잡을 쪽을 찾지 못해 원본 방향 그대로 병합했습니다.';
-    } else {
-      const shown = stats.fixed.slice(0, 5).map((f) => f.name + (f.page ? ' ' + f.page + '쪽' : '') + ' ' + ANG_LABEL[f.ang]).join(', ');
-      msg = '✅ 병합 완료! 방향을 바로잡은 쪽: ' + stats.fixed.length + '개 (' + shown + (stats.fixed.length > 5 ? ' 외' : '') + ')';
-    }
     const notes = [];
-    if (stats.manual) notes.push('직접 회전을 지정한 ' + stats.manual + '개 파일은 그대로 둠');
-    if (stats.ocrBroken) notes.push('문자 인식 도구를 불러오지 못해 글자가 있는 PDF만 분석함');
-    else if (stats.undetermined) notes.push('방향을 판단하지 못한 ' + stats.undetermined + '개 쪽/이미지는 그대로 둠');
-    if (stats.failed.length) notes.push('분석하지 못한 파일 ' + stats.failed.length + '개는 그대로 둠');
-    if (window.__blankRemovedCount) notes.unshift('빈 페이지 ' + window.__blankRemovedCount + '쪽 제외');
-    if (notes.length) msg += ' / ' + notes.join(' / ');
-    statusDiv.innerText = msg;
+    if (window.__blankRemovedCount) notes.push('빈 페이지 ' + window.__blankRemovedCount + '쪽 제외');
+    if (res.stats.failed.length) notes.push('분석하지 못한 파일 ' + res.stats.failed.length + '개는 그대로 둠');
+    statusDiv.innerText = '✅ 병합 완료! 방향을 바꾼 쪽: ' + built.changed + '개' + (notes.length ? ' / ' + notes.join(' / ') : '');
   }
   window.mergeFilesAutoOrient = mergeFilesAutoOrient;
 })();
@@ -4582,6 +4720,7 @@ async function splitPdfByPage() {
   const INK_DELTA = 70;          // 배경(중앙값)보다 이만큼 어두우면 잉크로 센다
   const cache = new WeakMap();   // file -> Map(pageNum -> boolean)
   window.__blankRemovedCount = 0;
+  window.__canvasIsBlank = null;
 
   function canvasIsBlank(c) {
     const w = c.width, h = c.height;
@@ -4603,6 +4742,8 @@ async function splitPdfByPage() {
     for (let i = 0; i < n; i++) if (lum[i] < lim) ink++;
     return ink / n <= INK_RATIO_MAX;
   }
+
+  window.__canvasIsBlank = canvasIsBlank;
 
   function whiteCanvas(w, h) {
     const c = document.createElement('canvas');
