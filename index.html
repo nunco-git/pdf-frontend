@@ -4405,7 +4405,7 @@ async function splitPdfByPage() {
   const OCR_MIN_CONFIDENCE = 2.5;
   const TEXT_MIN_CHARS = 8;
   const TEXT_MIN_RATIO = 0.6;
-  const OCR_MAX_SIDE = 1800;
+  const OCR_MAX_SIDE = 1400;
   const THUMB_SIDE = 260;
 
   let osdWorkerPromise = null;
@@ -4483,18 +4483,36 @@ async function splitPdfByPage() {
 
 
   // ── 큰 글자(제목) 영역을 찾아 4방향으로 읽어 보고 가장 또렷이 읽히는 방향을 고른다 ──
-  let readWorkerPromise = null;
-  function getReadWorker() {
-    if (!readWorkerPromise) {
-      readWorkerPromise = (async () => {
+  // 인식 작업자(워커) 풀: 여러 쪽을 동시에 읽어 시간을 줄인다.
+  const POOL_SIZE = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 1));
+  let readPoolPromise = null;
+  const poolWaiters = [];
+  function getReadPool() {
+    if (!readPoolPromise) {
+      readPoolPromise = (async () => {
         await loadTesseractScript();
-        const w = await Tesseract.createWorker(['kor', 'eng'], 1);
-        await w.setParameters({ tessedit_pageseg_mode: '6' });
-        return w;
+        const ws = await Promise.all(Array.from({ length: POOL_SIZE }, async () => {
+          const w = await Tesseract.createWorker(['kor', 'eng'], 1);
+          await w.setParameters({ tessedit_pageseg_mode: '6' });
+          return { w, busy: false };
+        }));
+        return ws;
       })();
-      readWorkerPromise.catch(() => { readWorkerPromise = null; });
+      readPoolPromise.catch(() => { readPoolPromise = null; });
     }
-    return readWorkerPromise;
+    return readPoolPromise;
+  }
+  async function withReadWorker(fn) {
+    const pool = await getReadPool();
+    let slot = pool.find((x) => !x.busy);
+    if (!slot) slot = await new Promise((res) => poolWaiters.push(res));
+    slot.busy = true;
+    try { return await fn(slot.w); }
+    finally {
+      slot.busy = false;
+      const next = poolWaiters.shift();
+      if (next) { slot.busy = true; next(slot); }
+    }
   }
 
   // 글자 크기가 비슷한 덩어리(연결요소)를 묶어 "큰 글자 묶음" 후보를 큰 순서로 돌려준다. 좌표는 src 기준.
@@ -4606,38 +4624,40 @@ async function splitPdfByPage() {
     return list.slice(0, maxCandidates).map((r) => ({ x: r.x, y: r.y, w: r.x1 - r.x, h: r.y1 - r.y, med: r.med, n: r.n }));
   }
 
-  // 큰 글자 영역 후보를 4방향으로 읽어, 한 방향만 뚜렷이 잘 읽히면 그 각도를 돌려준다. 판단 불가면 null
+  // 큰 글자 영역 후보를 읽어 방향을 정한다. 0도에서 또렷이 읽히면(대부분의 정상 쪽) 바로 끝낸다.
+  // 아니면 180/90/270도로 돌려 읽어 보고, 한 방향만 뚜렷할 때만 인정한다. 판단 불가면 null
   async function detectAngleByBigText(canvas) {
     const regions = findBigTextRegions(canvas, 3);
     if (regions.length === 0) return null;
-    const worker = await getReadWorker();
-    for (const r of regions) {
-      if (r.w < 12 || r.h < 12) continue;
-      let crop = whiteCanvas(r.w, r.h);
-      crop.getContext('2d').drawImage(canvas, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
-      // 글자가 너무 작으면(약 40px 미만) 키운다(읽기 정확도). 너무 크면 긴 변 1600px로 줄인다.
-      const f = Math.min(2.5, Math.max(1, 40 / r.med));
-      if (f > 1) {
-        const up = whiteCanvas(crop.width * f, crop.height * f);
-        up.getContext('2d').drawImage(crop, 0, 0, up.width, up.height);
-        crop = up;
-      }
-      crop = scaledCanvas(crop, 1600);
-      const res = [];
-      for (const a of [0, 90, 180, 270]) {
+    return await withReadWorker(async (worker) => {
+      const read = async (c, a) => {
         try {
-          const { data } = await worker.recognize(rotatedCanvas(crop, a));
+          const { data } = await worker.recognize(rotatedCanvas(c, a));
           const txt = (data.text || '').replace(/\s/g, '');
           const valid = txt.length ? (txt.match(/[가-힣A-Za-z0-9]/g) || []).length / txt.length : 0;
-          res.push({ a, conf: data.confidence || 0, len: txt.length, valid });
-        } catch (e) { res.push({ a, conf: 0, len: 0, valid: 0 }); }
+          return { a, conf: data.confidence || 0, len: txt.length, valid };
+        } catch (e) { return { a, conf: 0, len: 0, valid: 0 }; }
+      };
+      const score = (x) => (x.len >= 2 ? x.conf * x.valid : 0);
+      for (const r of regions) {
+        if (r.w < 12 || r.h < 12) continue;
+        let crop = whiteCanvas(r.w, r.h);
+        crop.getContext('2d').drawImage(canvas, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+        const f = Math.min(2.5, Math.max(1, 40 / r.med)); // 글자가 너무 작으면(약 40px 미만) 키움
+        if (f > 1) {
+          const up = whiteCanvas(crop.width * f, crop.height * f);
+          up.getContext('2d').drawImage(crop, 0, 0, up.width, up.height);
+          crop = up;
+        }
+        crop = scaledCanvas(crop, 1200);
+        const r0 = await read(crop, 0);
+        if (r0.len >= 3 && r0.conf >= 75 && r0.valid >= 0.85) return 0; // 정상 방향: 여기서 끝
+        const res = [r0, await read(crop, 180), await read(crop, 90), await read(crop, 270)];
+        res.sort((x, y) => score(y) - score(x));
+        if (score(res[0]) >= 50 && res[0].valid >= 0.7 && score(res[0]) - score(res[1]) >= 15) return res[0].a;
       }
-      const sc2 = (x) => (x.len >= 2 ? x.conf * x.valid : 0);
-      res.sort((x, y) => sc2(y) - sc2(x));
-      const best = res[0], second = res[1];
-      if (sc2(best) >= 50 && best.valid >= 0.7 && sc2(best) - sc2(second) >= 15) return best.a;
-    }
-    return null;
+      return null;
+    });
   }
 
   // 글자가 있는 PDF 쪽: 시계방향 보정 각도. { ang: 0|90|180|270|null, chars }
@@ -4725,38 +4745,58 @@ async function splitPdfByPage() {
     return { base, ang, status: ang ? 'fixed' : 'ok' };
   }
 
+  function makeLimiter(n) {
+    let active = 0; const q = [];
+    const next = () => { if (active >= n || q.length === 0) return; active++; const { fn, res, rej } = q.shift(); fn().then(res, rej).finally(() => { active--; next(); }); };
+    return (fn) => new Promise((res, rej) => { q.push({ fn, res, rej }); next(); });
+  }
+
   async function analyzeList(list, setText, opt0) {
     const stats = { ocrBroken: false, failed: [] };
     const units = [];
     const kindOf = (it) => it.kind || window.getFileKind(it.file);
+    const limit = makeLimiter(POOL_SIZE + 1);
+    const tasks = [];
+    let queued = 0, done = 0;
+    const tick = () => setText('🧭 방향 분석 중... ' + done + ' / ' + queued + '쪽 완료');
+    const rememberBlank = (item, num, e) => {
+      if (!opt0.skipBlank || e.status === 'manual' || !window.__blankCache) return;
+      let m = window.__blankCache.get(item.file);
+      if (!m) { m = new Map(); window.__blankCache.set(item.file, m); }
+      m.set(num, e.status === 'blank');
+    };
+
     for (let i = 0; i < list.length; i++) {
       const item = list[i];
       const kind = kindOf(item);
       const name = item.file.name;
-      const label = '(' + (i + 1) + '/' + list.length + ') ' + name;
       if (kind !== 'pdf' && kind !== 'image') { units.push({ item, kind: 'pass' }); continue; }
       const opt = { manual: !!item.rotation, rotation: item.rotation || 0, skipBlank: opt0.skipBlank };
 
       if (kind === 'image') {
-        setText('🧭 방향 분석 중... ' + label);
-        await new Promise((r) => setTimeout(r, 10));
-        let img;
-        try { img = await loadDrawableImage(item.file); }
-        catch (e) { stats.failed.push(name); units.push({ item, kind: 'pass' }); continue; }
-        const big = scaledCanvas(img, OCR_MAX_SIDE);
-        const base = scaledCanvas(big, THUMB_SIDE);
-        let e;
-        if (opt.manual) e = { base, ang: opt.rotation, status: 'manual' };
-        else if (opt.skipBlank && window.__canvasIsBlank && window.__canvasIsBlank(big)) e = { base, ang: 0, status: 'blank' };
-        else if (stats.ocrBroken) e = { base, ang: 0, status: 'uncertain' };
-        else {
-          let ang = null;
-          try { ang = await detectAngleByOcrVerified(big); }
-          catch (err) { if (!window.Tesseract) stats.ocrBroken = true; }
-          e = ang === null ? { base, ang: 0, status: 'uncertain' } : { base, ang, status: ang ? 'fixed' : 'ok' };
-        }
-        e.num = 0; e.initial = e.ang; e.name = name;
-        units.push({ item, kind: 'image', entries: [e] });
+        const unit = { item, kind: 'image', entries: [null] };
+        units.push(unit); queued++;
+        tasks.push(limit(async () => {
+          let e;
+          try {
+            const img = await loadDrawableImage(item.file);
+            const big = scaledCanvas(img, OCR_MAX_SIDE);
+            const base = scaledCanvas(big, THUMB_SIDE);
+            if (opt.manual) e = { base, ang: opt.rotation, status: 'manual' };
+            else if (opt.skipBlank && window.__canvasIsBlank && window.__canvasIsBlank(big)) e = { base, ang: 0, status: 'blank' };
+            else if (stats.ocrBroken) e = { base, ang: 0, status: 'uncertain' };
+            else {
+              let ang = null;
+              try { ang = await detectAngleByOcrVerified(big); }
+              catch (err) { if (!window.Tesseract) stats.ocrBroken = true; }
+              e = ang === null ? { base, ang: 0, status: 'uncertain' } : { base, ang, status: ang ? 'fixed' : 'ok' };
+            }
+            e.num = 0; e.initial = e.ang; e.name = name;
+            unit.entries[0] = e;
+            rememberBlank(item, 0, e);
+          } catch (err) { stats.failed.push(name); unit.kind = 'pass'; delete unit.entries; }
+          done++; tick();
+        }));
         continue;
       }
 
@@ -4765,21 +4805,28 @@ async function splitPdfByPage() {
       catch (err) { console.warn('[방향수정] PDF 열기 실패:', name, err); stats.failed.push(name); units.push({ item, kind: 'pass' }); continue; }
       const nums = expandRange(item.pageRange, pdf.numPages);
       if (nums.length === 0) { units.push({ item, kind: 'pass' }); continue; }
-      const entries = [];
-      for (let k = 0; k < nums.length; k++) {
-        setText('🧭 방향 분석 중... ' + label + ' - ' + nums[k] + '쪽 (' + (k + 1) + '/' + nums.length + ')');
-        const page = await pdf.getPage(nums[k]);
-        let e;
-        const prRot = (item.pageRotations || {})[nums[k]] || 0;
-        const baseRot = ((item.rotation || 0) + prRot) % 360;
-        try { e = await analyzePdfPage(page, Object.assign({}, opt, { manual: baseRot !== 0, rotation: baseRot }), stats); }
-        catch (err) { console.warn('[방향수정] 쪽 분석 실패:', err); e = { base: whiteCanvas(100, 140), ang: opt.rotation, status: 'uncertain' }; }
-        page.cleanup();
-        e.num = nums[k]; e.initial = e.ang; e.name = name; e.baseRot = baseRot;
-        entries.push(e);
-      }
+      const entries = new Array(nums.length);
       units.push({ item, kind: 'pdf', entries });
+      nums.forEach((num, k) => {
+        queued++;
+        tasks.push(limit(async () => {
+          const prRot = (item.pageRotations || {})[num] || 0;
+          const baseRot = ((item.rotation || 0) + prRot) % 360;
+          let e;
+          try {
+            const page = await pdf.getPage(num);
+            try { e = await analyzePdfPage(page, Object.assign({}, opt, { manual: baseRot !== 0, rotation: baseRot }), stats); }
+            finally { page.cleanup(); }
+          } catch (err) { console.warn('[방향수정] 쪽 분석 실패:', err); e = { base: whiteCanvas(100, 140), ang: baseRot, status: 'uncertain' }; }
+          e.num = num; e.initial = e.ang; e.name = name; e.baseRot = baseRot;
+          entries[k] = e;
+          rememberBlank(item, num, e);
+          done++; tick();
+        }));
+      });
+      tick();
     }
+    await Promise.all(tasks);
     return { units, stats };
   }
 
@@ -4943,6 +4990,7 @@ async function splitPdfByPage() {
   const INK_RATIO_MAX = 0.0002;  // 어두운 점 비율이 이 값 이하이면 빈 쪽
   const INK_DELTA = 70;          // 배경(중앙값)보다 이만큼 어두우면 잉크로 센다
   const cache = new WeakMap();   // file -> Map(pageNum -> boolean)
+  window.__blankCache = cache;   // 방향 분석에서 이미 확인한 빈 쪽 결과를 재사용
   window.__blankRemovedCount = 0;
   window.__canvasIsBlank = null;
 
