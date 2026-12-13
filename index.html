@@ -178,6 +178,8 @@
     .security-banner-header strong { margin-bottom: 0; }
     .header-actions { display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0; }
     .blank-opt { display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; font-weight: 700; color: #166534; cursor: pointer; white-space: nowrap; background: rgba(255,255,255,0.7); border: 1px solid #bbf7d0; border-radius: 20px; padding: 3px 10px; }
+    .mobile-pdf-link { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; font-weight: 700; color: #fff; text-decoration: none; white-space: nowrap; background: #1971c2; border: 1px solid #1864ab; border-radius: 20px; padding: 3px 11px; transition: transform .2s, box-shadow .2s, background .2s; }
+    .mobile-pdf-link:hover { background: #1864ab; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(15,23,42,.2); }
     .blank-opt input { display: inline-block; width: 15px; height: 15px; margin: 0; cursor: pointer; accent-color: #16a34a; }
 
     .security-banner strong { font-size: 16px; display: block; margin-bottom: 6px; color: #15803d; letter-spacing: -0.2px; }
@@ -1018,6 +1020,7 @@
 .compress-note{font-size:14px !important}
 .btn-reset{font-size:14px !important}
 .blank-opt{font-size:14px !important}
+.mobile-pdf-link{font-size:14px !important}
 .promo-tools-title{font-size:16px !important}
 /* 다운로드 경고창 대처 안내 */
     .promo-dl-guide{font-size:15px !important}
@@ -1045,6 +1048,7 @@
             <div class="security-banner-header">
               <strong>🔒 개인정보 유출 걱정 없음</strong>
               <span class="header-actions">
+                <a class="mobile-pdf-link" href="https://smartgong.kr/pdf/" target="_blank" rel="noopener" title="폰에서 PDF 보기·서명·신청서 입력·쪽 정리 (크롬에서 홈 화면에 추가하면 앱처럼 설치)">📱 스마트폰용 PDF 편집기</a>
                 <label class="blank-opt" title="양면 스캔 등으로 끼어든 빈 페이지를 찾아 빼고 병합합니다(병합·최대압축·방향수정 병합에 적용)"><input type="checkbox" id="skipBlankChk" checked> 빈 페이지 제외</label>
                 <button class="btn-reset" id="reset-btn" onclick="resetAll()" disabled>🗑️ 초기화</button>
               </span>
