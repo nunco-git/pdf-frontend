@@ -1021,6 +1021,11 @@
 .btn-reset{font-size:14px !important}
 .blank-opt{font-size:14px !important}
 .mobile-pdf-link{font-size:14px !important}
+/* 폰: 개인정보 안내 옆에 가로로 늘어서던 버튼들을 세로로 쌓아 화면 밖으로 안 나가게 */
+.security-banner-header{flex-direction:column;align-items:stretch}
+.header-actions{flex-direction:column;align-items:stretch;flex-shrink:1;width:100%;gap:6px}
+.header-actions .mobile-pdf-link,.header-actions .btn-reset{justify-content:center;width:100%}
+.header-actions .blank-opt{justify-content:center}
 .promo-tools-title{font-size:16px !important}
 /* 다운로드 경고창 대처 안내 */
     .promo-dl-guide{font-size:15px !important}
